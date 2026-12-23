@@ -1,0 +1,8 @@
+/* Every colour and font of the look lives here. Genre family colours are in packages/genre/src/groups.json. */
+:root {
+  color-scheme: dark;
+  --sky: #12062b; --card: #190b38; --well: #24124d; --line: #46307f; --field: #8f7bc6;
+  --ink: #fdf4ff; --dim: #c3b2ea; --hot: #ff5cab; --hot-ink: #22052f; --sun: #ffc24b; --ice: #5fe6f5; --none: #b9b2cc;
+  --display: "Exo 2 Variable", "Trebuchet MS", sans-serif;
+  --body: "Figtree Variable", system-ui, sans-serif;
+}
