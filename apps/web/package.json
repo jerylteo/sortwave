@@ -1,0 +1,21 @@
+{
+  "name": "@sortwave/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/exo-2": "^5.3.1",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@sortwave/genre": "^0.1.0",
+    "@sortwave/spotify": "^0.1.0",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

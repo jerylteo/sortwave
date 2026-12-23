@@ -1,0 +1,71 @@
+{
+  "families": [
+    { "name": "House", "color": "#02a4c5", "groups": {
+      "House": ["house"],
+      "Techno": ["techno"],
+      "Trance": ["trance", "psytrance"],
+      "Disco": ["disco", "nu disco", "hi-nrg", "eurodance"],
+      "Hard dance": ["hardcore techno", "hardstyle", "gabber", "hands up"],
+      "EDM": ["edm", "electro", "club", "big beat", "moombahton"]
+    } },
+    { "name": "Bass", "color": "#f60e7b", "groups": {
+      "Dubstep": ["dubstep", "brostep"],
+      "Future bass": ["future bass"],
+      "Trap and phonk": ["trap edm", "phonk", "drift phonk", "wave", "midtempo bass"],
+      "UK garage": ["uk garage", "grime", "bassline", "uk funky"]
+    } },
+    { "name": "Breaks", "color": "#d17d00", "groups": {
+      "Drum and bass": ["drum and bass", "jungle", "breakcore"],
+      "Breakbeat": ["breakbeat", "broken beat", "footwork", "future garage", "breaks"]
+    } },
+    { "name": "Synth", "color": "#b54af8", "groups": {
+      "Synthwave": ["synthwave", "chillsynth", "spacesynth", "vaporwave", "dark wave", "minimal wave"],
+      "Ambient": ["ambient", "new age", "drone", "space ambient", "dungeon synth", "psybient", "ambient dub", "field recording", "nature sounds"],
+      "Downtempo": ["downtempo", "trip hop", "chillwave", "chillstep", "chillout", "lounge"],
+      "Electronica": ["electronica", "idm", "glitch", "leftfield", "indietronica", "folktronica", "industrial", "ebm", "progressive electronic", "bit music", "chiptune", "electroacoustic", "experimental electronic", "noise", "bitpop", "digital fusion", "hexd", "funktronica", "illbient"]
+    } },
+    { "name": "Pop", "color": "#516b07", "groups": {
+      "Pop": ["pop", "pop rock", "easy listening", "children's music", "ballad"],
+      "Indie pop": ["indie pop", "bedroom pop", "dream pop", "alternative pop", "art pop", "chamber pop"],
+      "Synth-pop": ["synth-pop", "electropop", "dance-pop", "hyperpop", "electroclash", "futurepop", "electro swing"],
+      "K-pop": ["k-pop", "korean ballad", "trot"],
+      "J-pop": ["j-pop", "city pop", "j-rock", "visual kei", "enka", "kayōkyoku"],
+      "C-pop": ["c-pop", "mandopop", "cantopop"]
+    } },
+    { "name": "Hip hop", "color": "#4a63c4", "groups": {
+      "Hip hop": ["hip hop", "ragga hip-hop", "krushclub"],
+      "Trap and drill": ["trap", "drill", "cloud rap", "emo rap"],
+      "Lo-fi": ["lo-fi hip hop", "instrumental hip hop", "lo-fi"]
+    } },
+    { "name": "Soul", "color": "#e0605a", "groups": {
+      "R&B": ["r&b", "contemporary r&b", "alternative r&b", "new jack swing", "trap soul"],
+      "Soul and funk": ["soul", "funk", "gospel", "boogie"],
+      "Jazz": ["jazz", "swing", "big band", "acid jazz", "nu jazz", "jazz blues", "third stream"],
+      "Blues": ["blues"]
+    } },
+    { "name": "Rock", "color": "#c04ad0", "groups": {
+      "Rock": ["rock", "rock and roll", "rockabilly", "electronic rock", "industrial rock", "glam", "rapcore"],
+      "Indie and alternative": ["alternative rock", "indie rock", "shoegaze", "grunge", "post-rock", "britpop", "slowcore", "new wave", "post-punk"],
+      "Punk and emo": ["punk", "emo", "post-hardcore", "hardcore punk", "pop punk", "ska punk", "garage punk", "emo pop", "digital hardcore"],
+      "Hard and progressive rock": ["hard rock", "progressive rock", "psychedelic rock", "glam rock", "art rock", "krautrock"]
+    } },
+    { "name": "Metal", "color": "#7f8fa6", "groups": {
+      "Metal": ["metal", "metalcore", "deathcore", "grindcore", "nu metal", "djent", "electronicore", "blackgaze", "deathgrind", "crossover thrash"]
+    } },
+    { "name": "Folk", "color": "#4f9d5d", "groups": {
+      "Folk": ["folk", "singer-songwriter", "americana", "indie folk"],
+      "Country": ["country", "country pop", "bluegrass", "country folk", "country rap", "country and irish", "country soul"]
+    } },
+    { "name": "Classical", "color": "#b58a5a", "groups": {
+      "Classical": ["classical", "opera", "church music", "marching band", "contemporary classical", "orchestral"],
+      "Soundtrack": ["musical", "cinematic classical", "production music"]
+    } },
+    { "name": "World", "color": "#2fa38a", "groups": {
+      "Latin": ["latin", "latin pop", "reggaeton", "salsa", "merengue", "bachata", "cumbia", "samba", "bossa nova", "mpb", "forró", "regional mexicano", "funk brasileiro", "tango", "bolero", "frevo", "huayno", "flamenco", "son cubano", "axé", "pagode", "vallenato", "mambo", "latin ballad", "trova", "nueva trova", "rumba", "brega", "champeta", "chacarera", "música llanera"],
+      "Reggae and Caribbean": ["reggae", "dancehall", "ska", "dub", "soca", "calypso", "zouk"],
+      "African": ["afrobeats", "afrobeat", "highlife", "soukous", "mbalax", "amapiano", "gqom", "african blues", "kizomba", "desert blues", "griot", "maloya"],
+      "Regional": ["polka", "schlager", "klezmer", "indian classical", "gamelan", "qawwali", "islamic religious music", "chalga", "rebetiko", "fado", "celtic", "turbo-folk", "manele", "filmi", "muzika mizrahit", "laiko", "modern laiko", "éntekhno", "bhangra", "bhajan", "garba", "raï", "keroncong", "campus folk", "min'yō", "shima-uta", "world fusion", "worldbeat", "estrada", "disco polo", "humppa", "canzone napoletana", "joik", "chazzanut"]
+    } }
+  ],
+  "vague": ["electronic", "electronic dance music", "dance", "alternative", "indie", "experimental", "instrumental"]
+}
