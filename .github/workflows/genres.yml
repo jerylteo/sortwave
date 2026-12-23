@@ -1,0 +1,33 @@
+name: Build genre file
+on:
+  schedule:
+    - cron: "23 3 5 * *"
+  workflow_dispatch:
+permissions:
+  contents: write # stores the file as a release
+  actions: write # starts the Publish workflow
+concurrency: genres
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update && sudo apt-get install -y lbzip2
+      - run: pip install duckdb==2.0.1
+      - run: python tools/index-builder/fetch.py tables
+      - run: python tools/index-builder/build.py tables genres.bin
+      - name: Store as release "genres"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view genres > /dev/null 2>&1 || gh release create genres --latest=false --title "Genre file" \
+            --notes "Built from MusicBrainz tags, CC BY-NC-SA 3.0. Replaced every month by the Build genre file workflow."
+          gh release upload genres genres.bin --clobber
+          gh workflow run publish.yml

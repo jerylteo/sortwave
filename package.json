@@ -10,7 +10,8 @@
     "dev": "npm run dev -w @sortwave/web",
     "build": "npm run build -w @sortwave/web",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "genres": "gh release download genres --pattern genres.bin --dir apps/web/public --clobber"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

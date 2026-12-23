@@ -1,6 +1,6 @@
 """Give every MusicBrainz genre a group from packages/genre/src/groups.json.
 
-Usage: python genre_map.py <dir with the dump tables genre, l_genre_genre and link>
+Usage: python genre_map.py <dir filled by fetch.py>
 
 A genre takes the group of its nearest ancestor that is named in groups.json, following
 MusicBrainz's subgenre links. Genres that reach no group are listed as "Other".
@@ -22,12 +22,12 @@ def rows(path):
 
 def main(folder):
     groups = json.loads((GENRE_DIR / "groups.json").read_text(encoding="utf-8"))
-    names = {r[0]: r[2] for r in rows(folder / "genre")}
-    kinds = {r[0]: r[1] for r in rows(folder / "link") if r[1] in (SUBGENRE, FUSION, INFLUENCE)}
+    names = dict(rows(folder / "genre"))
+    kinds = {link: kind for link, kind in rows(folder / "link") if kind in (SUBGENRE, FUSION, INFLUENCE)}
     parents = {SUBGENRE: {}, FUSION: {}, INFLUENCE: {}}
-    for r in rows(folder / "l_genre_genre"):
-        if r[1] in kinds:
-            parents[kinds[r[1]]].setdefault(names[r[3]], []).append(names[r[2]])
+    for link, parent, child in rows(folder / "l_genre_genre"):
+        if link in kinds:
+            parents[kinds[link]].setdefault(names[child], []).append(names[parent])
 
     seeds = {}
     for family in groups["families"]:
