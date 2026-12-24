@@ -28,8 +28,8 @@ export class SpotifyClient {
     return this.request('PUT', path, body);
   }
 
-  delete(path: string): Promise<void> {
-    return this.request('DELETE', path);
+  delete<T = void>(path: string, body?: unknown): Promise<T> {
+    return this.request('DELETE', path, body);
   }
 
   private async request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {

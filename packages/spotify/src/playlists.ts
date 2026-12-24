@@ -1,8 +1,9 @@
 import type { SpotifyClient } from './client.ts';
 import { readPlaylist, type RawPlaylist, type SpotifyPlaylist } from './library.ts';
 
-/** The most songs Spotify takes in one request. */
+/** The most songs Spotify adds or removes in one request. */
 export const ADD_LIMIT = 100;
+const trackUri = (id: string) => `spotify:track:${id}`;
 
 export async function createPrivatePlaylist(client: SpotifyClient, name: string, description: string): Promise<SpotifyPlaylist> {
   return readPlaylist(await client.post<RawPlaylist>('/me/playlists', { name, description, public: false }));
@@ -21,10 +22,21 @@ export async function countItems(client: SpotifyClient, playlistId: string): Pro
   return (await client.get<{ total: number }>(`/playlists/${playlistId}/items?limit=1`)).total;
 }
 
-/** Returns the new snapshot ID. */
-export async function addSongs(client: SpotifyClient, playlistId: string, trackIds: string[], position: number): Promise<string> {
-  const uris = trackIds.map(id => `spotify:track:${id}`);
+/** Adds at the end when there is no position. Returns the new snapshot ID. */
+export async function addSongs(client: SpotifyClient, playlistId: string, trackIds: string[], position?: number): Promise<string> {
+  const uris = trackIds.map(trackUri);
   return (await client.post<{ snapshot_id: string }>(`/playlists/${playlistId}/items`, { uris, position })).snapshot_id;
+}
+
+/** Removes every copy of the songs. Returns the new snapshot ID. */
+export async function removeSongs(client: SpotifyClient, playlistId: string, trackIds: string[]): Promise<string> {
+  const items = trackIds.map(id => ({ uri: trackUri(id) }));
+  return (await client.delete<{ snapshot_id: string }>(`/playlists/${playlistId}/items`, { items })).snapshot_id;
+}
+
+/** The snapshot ID changes whenever the playlist does. */
+export async function getSnapshot(client: SpotifyClient, playlistId: string): Promise<string> {
+  return (await client.get<{ snapshot_id: string }>(`/playlists/${playlistId}?fields=snapshot_id`)).snapshot_id;
 }
 
 export const renamePlaylist = (client: SpotifyClient, playlistId: string, name: string) => client.put(`/playlists/${playlistId}`, { name });

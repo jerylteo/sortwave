@@ -4,7 +4,7 @@ import { headline } from './MixPage.tsx';
 
 const song = (group: string | null, genre: string | null, more: { source?: Song['source']; year?: number | null } = {}): Song => ({
   track: { id: genre ?? 'none', uri: '', name: 'Song', isrc: null, artists: [], album: '', releaseYear: more.year === undefined ? 2020 : more.year },
-  liked: false, playlistIds: [], genre, group, source: more.source ?? 'track',
+  liked: false, likedAt: null, playlistIds: [], genre, group, source: more.source ?? 'track',
 });
 const songs = [
   song('House', 'deep house'), song('House', 'house', { year: 1995, source: 'album' }), song('Techno', 'techno', { year: null }),

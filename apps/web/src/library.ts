@@ -8,6 +8,7 @@ export type Source = Level | 'you' | 'none' | 'waiting';
 export interface Song {
   track: SpotifyTrack;
   liked: boolean;
+  likedAt: string | null;
   playlistIds: string[];
   genre: string | null;
   /** Null when there is no genre, or it is too broad to sort by. */
@@ -29,7 +30,7 @@ const GUESSES: Source[] = ['album', 'artist', 'inferred', 'name'];
 export const isGuess = (source: Source) => GUESSES.includes(source);
 
 export function buildSongs(tracks: SpotifyTrack[], liked: Liked[], items: PlaylistItem[], genres: GenreRow[], overrides: Override[]): Song[] {
-  const likedIds = new Set(liked.map(l => l.trackId));
+  const likedAt = new Map(liked.map(l => [l.trackId, l.addedAt]));
   const rows = new Map(genres.map(g => [g.trackId, g]));
   const yours = new Map(overrides.map(o => [o.key, o.genre]));
   const playlists = new Map<string, Set<string>>();
@@ -42,7 +43,7 @@ export function buildSongs(tracks: SpotifyTrack[], liked: Liked[], items: Playli
     const own = yours.get(overrideKey(track));
     const genre = own ?? mainGenre(row?.genres ?? []);
     return {
-      track, genre, liked: likedIds.has(track.id), playlistIds: [...playlists.get(track.id) ?? []],
+      track, genre, liked: likedAt.has(track.id), likedAt: likedAt.get(track.id) ?? null, playlistIds: [...playlists.get(track.id) ?? []],
       group: genre && groupOf(genre), source: own ? 'you' : row ? row.level ?? 'none' : 'waiting',
     };
   });
