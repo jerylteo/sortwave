@@ -3,6 +3,7 @@ import { Strip } from './charts/MixedPlaylists.tsx';
 import type { PageProps } from './Dashboard.tsx';
 import { number, songCount } from './format.ts';
 import { familyColor, inkOn, isGuess, type Song } from './library.ts';
+import { PlaylistDialog } from './PlaylistDialog.tsx';
 import { SongTable } from './SongTable.tsx';
 import { channelsOf, goesIn, isOn, isWeak, planSplit, type SplitBy, type SplitChoices } from './split.ts';
 import type { Writes } from './useWrites.ts';
@@ -12,10 +13,11 @@ const LIKED = 'liked';
 
 export function PlaylistsPage({ songs, playlists, notices, writes, detail }: PageProps) {
   const sources = useMemo(() => [
-    { id: LIKED, name: 'Liked songs', songs: songs.filter(s => s.liked) },
-    ...playlists.map(p => ({ id: p.id, name: p.name, songs: songs.filter(s => s.playlistIds.includes(p.id)) })),
-  ].filter(s => s.songs.length), [songs, playlists]);
-  const source = sources.find(s => s.id === detail) ?? sources[0];
+    { id: LIKED, name: 'Liked songs', playlist: null, songs: songs.filter(s => s.liked) },
+    ...playlists.map(p => ({ id: p.id, name: p.name, playlist: p, songs: songs.filter(s => s.playlistIds.includes(p.id)) })),
+  ], [songs, playlists]);
+  const source = sources.find(s => s.id === detail) ?? sources.find(s => s.songs.length) ?? sources[0]!;
+  const [dialog, setDialog] = useState<'rename' | 'remove' | null>(null);
 
   return <>
     <section className="short-hero"><div className="wrap"><div className="hero-text">
@@ -26,7 +28,15 @@ export function PlaylistsPage({ songs, playlists, notices, writes, detail }: Pag
         <a key={s.id} href={`#playlists/${s.id}`} aria-current={s === source ? 'true' : undefined}>
           <span className="bar"><b>{s.name}</b><span className="dim count">{number(s.songs.length)}</span></span><Strip songs={s.songs} />
         </a>)}</nav>
-      {source && <MixingDesk key={source.id} name={source.name} songs={source.songs} writes={writes} />}
+      <div className="playlist-detail">
+        {source.playlist && <div className="bar start">
+          {writes.owns(source.playlist) && <button className="btn alt" disabled={writes.busy} onClick={() => setDialog('rename')}>Rename</button>}
+          <button className="btn alt" disabled={writes.busy} onClick={() => setDialog('remove')}>Remove</button>
+        </div>}
+        {source.songs.length ? <MixingDesk key={source.id} name={source.name} songs={source.songs} writes={writes} />
+          : <section className="panel"><h2>{source.name}</h2><p>{source.playlist?.unreadable ? 'Spotify does not let Sortwave read the songs of this playlist.' : 'There are no songs here to split.'}</p></section>}
+      </div>
+      {dialog && source.playlist && <PlaylistDialog action={dialog} playlist={source.playlist} writes={writes} onClose={() => setDialog(null)} />}
     </div>
   </>;
 }

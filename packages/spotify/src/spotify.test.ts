@@ -73,6 +73,16 @@ test('sends a failed write only once, because it may have worked', async () => {
   expect(apiCalls()[0]![1]).toMatchObject({ method: 'POST', body: '{"name":"A"}' });
 });
 
+test('accepts the empty answer to a change and repeats it after a server error', async () => {
+  answer(json({}, 502), new Response(null, { status: 200 }));
+  vi.useFakeTimers();
+  const done = client.put('/playlists/a', { name: 'B' });
+  await vi.runAllTimersAsync();
+  vi.useRealTimers();
+  expect(await done).toBeUndefined();
+  expect(apiCalls()).toHaveLength(2);
+});
+
 test('checks the state before it uses a login code', async () => {
   const { url, pending } = await startLogin('id', 'http://127.0.0.1:5173/callback/');
   const sent = new URL(url).searchParams;

@@ -2,7 +2,7 @@
 
 const ACCOUNTS = 'https://accounts.spotify.com';
 export const READ_SCOPES = ['user-library-read', 'playlist-read-private', 'playlist-read-collaborative'];
-/** Asked for only when the user first creates a playlist. */
+/** Asked for only when the user first changes a playlist. */
 export const WRITE_SCOPES = ['playlist-modify-private', 'playlist-modify-public'];
 export const canWrite = (scope = '') => WRITE_SCOPES.every(s => scope.split(' ').includes(s));
 /** Spotify refresh tokens stop working six months after the user logged in. */
