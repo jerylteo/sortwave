@@ -38,7 +38,7 @@
       "Indie pop": ["indie pop", "bedroom pop", "dream pop", "alternative pop", "art pop", "chamber pop"],
       "Synth-pop": ["synth-pop", "electropop", "dance-pop", "hyperpop", "electroclash", "futurepop", "electro swing"],
       "K-pop": ["k-pop", "korean ballad", "trot"],
-      "J-pop": ["j-pop", "city pop", "j-rock", "visual kei", "enka", "kayōkyoku"],
+      "J-pop": ["j-pop", "city pop", "enka", "kayōkyoku"],
       "C-pop": ["c-pop", "mandopop", "cantopop"]
     } },
     { "name": "Hip hop", "color": "#4a63c4", "groups": {
@@ -49,7 +49,7 @@
       "Soul and funk": ["soul", "funk", "gospel", "boogie"]
     } },
     { "name": "Rock", "color": "#ff66ff", "groups": {
-      "Rock": ["rock", "rock and roll", "rockabilly", "electronic rock", "industrial rock", "glam", "rapcore"],
+      "Rock": ["rock", "rock and roll", "rockabilly", "electronic rock", "industrial rock", "glam", "rapcore", "j-rock", "visual kei"],
       "Indie and alternative": ["alternative rock", "indie rock", "shoegaze", "grunge", "post-rock", "britpop", "slowcore", "new wave", "post-punk"],
       "Punk and emo": ["punk", "emo", "post-hardcore", "hardcore punk", "pop punk", "ska punk", "garage punk", "emo pop", "digital hardcore"],
       "Hard and progressive rock": ["hard rock", "progressive rock", "psychedelic rock", "glam rock", "art rock", "krautrock"],

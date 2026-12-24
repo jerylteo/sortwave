@@ -42,7 +42,7 @@ export function NewLikesPage({ songs, playlists, inbox, notices, writes }: PageP
             {own.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <button className="btn" disabled={!target(song) || writes.busy} aria-label={`File ${song.track.name}`} onClick={() => file([song])}>File</button>
-          <button className="btn alt" aria-label={`Skip ${song.track.name}`} onClick={() => db.skipped.put({ trackId: song.track.id })}>Skip</button>
+          <button className="btn alt" aria-label={`Skip ${song.track.name}`} disabled={writes.busy} onClick={() => writes.skip(song.track)}>Skip</button>
         </div>} />
         {inbox.length > rows && <button className="btn alt more" onClick={() => setRows(rows + ROWS)}>Show more of {songCount(inbox.length)}</button>}
       </> : <p>Songs you like in Spotify show up here after the next refresh.</p>}

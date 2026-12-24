@@ -1,13 +1,13 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
 import type { SpotifyClient } from '@sortwave/spotify';
-import { describe, logActivity } from './activity.ts';
+import { describe, logActivity, setSkipped } from './activity.ts';
 import { fileSongs, undoFiling, type Filed } from './filing.ts';
 import { isSure, newLikes, suggester } from './inbox.ts';
 import { remove, rename, undoRemove } from './changes.ts';
 import { db, removeOldData, saveSettings } from './db.ts';
 import type { GenrePick, Song, Source } from './library.ts';
-import { channelsOf, isOn, planSplit, type SplitChoices } from './split.ts';
+import { cardsOf, channelsOf, countOn, isOn, planSplit, switchAll, type SplitChoices } from './split.ts';
 import { freeName, planPlaylists, runWrites } from './writes.ts';
 
 /** Keeps playlists like Spotify. failOn makes one request fail, before or after it took effect. */
@@ -113,6 +113,27 @@ test('splits by genre, without small genres, weak guesses and unsorted songs', (
   expect(names()).toEqual(['family|Trance 4']);
   expect(names({ kind: 'family', id: 'Trance' })).toEqual(['group|Psytrance 3', 'exact|trance 1']);
   expect(names({ kind: 'family', id: 'Trance' }, { kind: 'group', id: 'Psytrance' })).toEqual(['genre|full-on 2', 'exact|psytrance 1', 'exact|trance 1']);
+});
+
+test('a card counts the playlists it was split into', () => {
+  const trance = ['trance', 'trance', 'trance', 'psytrance', 'full-on'].map((genre, i) => ({ ...song(`${genre}${i}`, i > 2 ? 'Psytrance' : 'Trance'), genre }));
+  const family: GenrePick = { kind: 'family', id: 'Trance' };
+  const start: SplitChoices = { switched: {}, leftOut: new Set(), includeWeak: false };
+  const [whole] = cardsOf(trance, 'family', null, []);
+  expect(countOn(whole!, start)).toEqual({ on: 1, of: 1 });
+  const [parted] = cardsOf(trance, 'family', null, [family]);
+  expect(countOn(parted!, start)).toEqual({ on: 1, of: 2 });
+  expect(countOn(parted!, switchAll(parted!.channels, true, start))).toEqual({ on: 2, of: 2 });
+  expect(cardsOf(trance, 'family', family, [family]).map(c => c.key)).toEqual(['exact|trance', 'group|Psytrance']);
+});
+
+test('skipping a new like can be undone and shows in the log', async () => {
+  await db.tracks.put(song('x', 'House').track);
+  await setSkipped('x', true);
+  expect(await db.skipped.count()).toBe(1);
+  await setSkipped('x', false);
+  expect(await db.skipped.count()).toBe(0);
+  expect((await db.activity.toArray()).map(describe)).toEqual(['Skipped x', 'Put x back in New likes']);
 });
 
 test('never switches on a channel without songs to move', () => {
