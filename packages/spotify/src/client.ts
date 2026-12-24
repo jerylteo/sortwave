@@ -24,7 +24,15 @@ export class SpotifyClient {
     return this.request('POST', path, body);
   }
 
-  private async request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  put(path: string, body?: unknown): Promise<void> {
+    return this.request('PUT', path, body);
+  }
+
+  delete(path: string): Promise<void> {
+    return this.request('DELETE', path);
+  }
+
+  private async request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
     const url = path.startsWith('/') ? API + path : path;
     if (!url.startsWith(`${API}/`)) throw new Error('Refusing to send the Spotify token to another site');
     for (let attempt = 1; ; attempt++) {
@@ -33,15 +41,16 @@ export class SpotifyClient {
         headers: { Authorization: `Bearer ${await this.session.accessToken()}`, ...(body !== undefined && { 'Content-Type': 'application/json' }) },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      if (response.ok) return response.json();
       const text = await response.text();
+      // Changes answer with an empty body.
+      if (response.ok) return (text ? JSON.parse(text) : undefined) as T;
       if (response.status === 401 && attempt === 1) {
         this.session.forgetAccessToken();
         continue;
       }
       const busy = response.status === 429 && !text.includes('QUOTA_EXCEEDED');
       // A failed POST may still have worked, so the caller has to check before it tries again.
-      const failed = response.status >= 500 && method === 'GET';
+      const failed = response.status >= 500 && method !== 'POST';
       if ((busy || failed) && attempt < ATTEMPTS) {
         const seconds = Number(response.headers.get('Retry-After')) || 2 ** attempt;
         if (seconds <= LONGEST_WAIT_S) {

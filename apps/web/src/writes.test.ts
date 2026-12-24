@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
 import type { SpotifyClient } from '@sortwave/spotify';
+import { remove, rename, undoRemove } from './changes.ts';
 import { db, removeOldData, saveSettings } from './db.ts';
 import type { Song, Source } from './library.ts';
 import { channelsOf, isOn, planSplit, type SplitChoices } from './split.ts';
@@ -109,4 +110,33 @@ test('splits by genre, without small genres, weak guesses and unsorted songs', (
 test('never switches on a channel without songs to move', () => {
   const [house] = channelsOf([song('a', 'House', 'name')], 'group');
   expect(isOn(house!, { switched: { House: true }, leftOut: new Set(), includeWeak: false })).toBe(false);
+});
+
+test('renames, removes and brings back a playlist with its songs', async () => {
+  const calls: unknown[] = [];
+  const client = {
+    get: async () => ({ public: false }),
+    put: async (...call: unknown[]) => { calls.push(['PUT', ...call]); },
+    delete: async (...call: unknown[]) => { calls.push(['DELETE', ...call]); },
+  } as unknown as SpotifyClient;
+  await db.tracks.put(song('x', 'House').track);
+  await planPlaylists([{ name: 'A', trackIds: ['x'] }]);
+  const [created] = await run();
+  await rename(client, created!, 'B');
+  const playlist = (await db.playlists.get(created!.id))!;
+  expect(playlist.name).toBe('B');
+
+  const removed = await remove(client, playlist);
+  expect(await db.playlists.count() + await db.playlistItems.count()).toBe(0);
+  await db.tracks.clear(); // as a refresh does
+  await undoRemove(client, removed);
+  expect(await db.playlists.toArray()).toEqual([playlist]);
+  expect(await db.playlistItems.count()).toBe(1);
+  expect(await db.tracks.count()).toBe(1);
+
+  const library = '/me/library?uris=spotify%3Aplaylist%3Ap1';
+  expect(calls).toEqual([
+    ['PUT', '/playlists/p1', { name: 'B' }], ['DELETE', library],
+    ['PUT', library], ['PUT', '/playlists/p1', { public: false }],
+  ]);
 });

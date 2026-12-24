@@ -26,3 +26,20 @@ export async function addSongs(client: SpotifyClient, playlistId: string, trackI
   const uris = trackIds.map(id => `spotify:track:${id}`);
   return (await client.post<{ snapshot_id: string }>(`/playlists/${playlistId}/items`, { uris, position })).snapshot_id;
 }
+
+export const renamePlaylist = (client: SpotifyClient, playlistId: string, name: string) => client.put(`/playlists/${playlistId}`, { name });
+
+const libraryPath = (playlistId: string) => `/me/library?uris=${encodeURIComponent(`spotify:playlist:${playlistId}`)}`;
+
+/** Spotify has no delete. An owner who removes a playlist can still save it again. Returns whether it was private. */
+export async function removePlaylist(client: SpotifyClient, playlistId: string): Promise<{ wasPrivate: boolean }> {
+  const { public: isPublic } = await client.get<{ public: boolean | null }>(`/playlists/${playlistId}?fields=public`);
+  await client.delete(libraryPath(playlistId));
+  return { wasPrivate: isPublic === false };
+}
+
+export async function restorePlaylist(client: SpotifyClient, playlistId: string, makePrivate: boolean): Promise<void> {
+  await client.put(libraryPath(playlistId));
+  // Spotify does not say whether a playlist that is saved again shows on the profile, so set it.
+  if (makePrivate) await client.put(`/playlists/${playlistId}`, { public: false });
+}
