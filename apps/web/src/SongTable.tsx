@@ -19,7 +19,7 @@ export function SongTable({ songs, extra, playlistCell, place = '' }: Props) {
   const [editing, setEditing] = useState<Song | null>(null);
   return <>
     <table>
-      <thead><tr><th>Song</th><th>Genre</th><th>How it was found</th>{playlistCell ? <><th aria-label="Genre actions" /><th>Playlist</th></> : <><th>Year</th><th>Added</th><th aria-label="Actions" /></>}</tr></thead>
+      <thead><tr><th>Song</th><th>Genre</th><th>How it was found</th>{playlistCell ? <><th aria-label="Genre actions" /><th>Playlist</th></> : <><th className="year">Year</th><th className="added">Added</th><th aria-label="Actions" /></>}</tr></thead>
       <tbody>{songs.map(song => <SongRow key={song.track.id} song={song} playlist={playlistCell?.(song)} added={addedAt(song, place)} onEdit={() => setEditing(song)}>{extra?.(song)}</SongRow>)}</tbody>
     </table>
     {editing && <GenreDialog song={editing} onClose={() => setEditing(null)} />}

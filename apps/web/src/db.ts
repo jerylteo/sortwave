@@ -14,11 +14,12 @@ export interface PlaylistItem { playlistId: string; position: number; trackId: s
 export interface GenreRow { trackId: string; level: Level | null; genres: string[] }
 export interface Override { key: string; genre: string }
 
-/** One change that Sortwave made in Spotify. */
+/** One change that the user made with Sortwave. */
 export interface Activity {
   id: number;
   at: number;
-  kind: 'create' | 'add' | 'takeOut' | 'rename' | 'remove' | 'restore';
+  kind: 'create' | 'add' | 'takeOut' | 'rename' | 'remove' | 'restore' | 'skip' | 'unskip';
+  /** Empty when a new like was skipped. */
   playlistId: string;
   playlistName: string;
   /** Only for a rename. */

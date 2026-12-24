@@ -11,7 +11,13 @@ export async function logActivity(kind: Activity['kind'], playlist: Pick<Playlis
   await db.activity.orderBy('id').reverse().offset(KEEP).delete();
 }
 
-export function describe({ kind, playlistName: name, oldName, count }: Activity): string {
+/** Takes a new like out of the inbox, or puts it back. */
+export async function setSkipped(trackId: string, skip: boolean): Promise<void> {
+  await (skip ? db.skipped.put({ trackId }) : db.skipped.delete(trackId));
+  await logActivity(skip ? 'skip' : 'unskip', { id: '', name: '' }, [trackId]);
+}
+
+export function describe({ kind, playlistName: name, oldName, count, songs }: Activity): string {
   switch (kind) {
     case 'create': return `Created ${name} with ${songCount(count)}`;
     case 'add': return `Added ${songCount(count)} to ${name}`;
@@ -19,5 +25,7 @@ export function describe({ kind, playlistName: name, oldName, count }: Activity)
     case 'rename': return `Renamed ${oldName} to ${name}`;
     case 'remove': return `Removed ${name}`;
     case 'restore': return `Brought back ${name}`;
+    case 'skip': return `Skipped ${songs[0]?.name ?? 'a new like'}`;
+    case 'unskip': return `Put ${songs[0]?.name ?? 'a song'} back in New likes`;
   }
 }

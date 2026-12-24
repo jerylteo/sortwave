@@ -147,11 +147,12 @@ h3 { margin: 0; font: 700 18px/1.25 var(--display); }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
 .check input { width: 20px; min-height: 20px; flex: none; accent-color: var(--ice); }
 
-.playlist-detail { display: grid; gap: 12px; }
+.playlist-detail { display: grid; gap: 12px; min-width: 0; container-type: inline-size; }
+.playlist-detail .year { display: none; }
+@container (max-width: 780px) { .added { display: none; } }
 
 .badge { margin-left: 8px; padding: 0 7px; border-radius: 10px; background: var(--ice); color: var(--sky); font-size: 13px; line-height: 20px; }
 .inbox { margin-block: 24px 60px; }
-.inbox .actions { flex-wrap: nowrap; }
 .file { display: flex; gap: 8px; }
 /* The list can be long, so the result of filing a song stays in view. */
 .filing .write-notice:not(:empty) { position: fixed; z-index: 15; bottom: 16px; left: 50%; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); }
@@ -185,7 +186,10 @@ h3 { margin: 0; font: 700 18px/1.25 var(--display); }
 .switch[aria-pressed=true] { background: var(--c); border-color: var(--c); color: var(--on); }
 .switch:disabled { cursor: not-allowed; }
 span.switch { border-color: transparent; font-weight: 400; }
+.channel .btn { width: 100%; padding: 0 4px; font-size: 14px; }
 .channel .link { min-height: 44px; font-size: 14px; }
+.switch[aria-pressed=mixed] { border-color: var(--c); color: var(--ink); }
+.level-bar h3 { flex: 1; outline: none; scroll-margin-top: 84px; }
 .master { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; background: var(--well); border-radius: 12px; padding: 16px 18px; }
 .master > div { flex: 1 1 300px; }
 .song-list-title { scroll-margin-top: 84px; outline: none; }
@@ -195,6 +199,7 @@ table { width: 100%; border-collapse: collapse; }
 th, td { text-align: start; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--hairline); font-weight: 400; }
 thead th { font-size: 14px; font-weight: 600; color: var(--dim); }
 tbody th a { color: var(--ink); font-weight: 600; }
+table .actions { flex-wrap: nowrap; white-space: nowrap; }
 tbody .added { white-space: nowrap; }
 .small { display: block; font-size: 14px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }

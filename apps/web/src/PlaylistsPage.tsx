@@ -1,16 +1,18 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Strip } from './charts/MixedPlaylists.tsx';
 import type { PageProps } from './Dashboard.tsx';
 import { number, songCount } from './format.ts';
 import { canOpen, keyOf, pathTo, pickLabel, samePick } from './genreTree.ts';
-import { addedAt, familyColor, inkOn, isGuess, newestFirst, pickFamily, type GenrePick, type Song } from './library.ts';
+import { addedAt, familyColor, filterSongs, inkOn, isGuess, newestFirst, NO_FILTERS, pickFamily, type GenrePick, type Song } from './library.ts';
 import { PlaylistDialog } from './PlaylistDialog.tsx';
 import { SongTable } from './SongTable.tsx';
-import { channelsOf, goesIn, isOn, isWeak, planSplit, type Channel, type SplitBy, type SplitChoices } from './split.ts';
+import { cardsOf, channelsOf, countOn, goesIn, isWeak, planSplit, switchAll, type Card, type Channel, type SplitBy, type SplitChoices } from './split.ts';
 import type { Writes } from './useWrites.ts';
 
 const LIGHTS = 20;
 const LIKED = 'liked';
+const ALL = 'all';
+const ROWS = 100;
 
 const lastAdded = ({ id, songs }: { id: string; songs: Song[] }) => songs[0] ? addedAt(songs[0], id) : '';
 
@@ -51,24 +53,55 @@ const nameOf = ({ pick }: Channel) => pick ? pickLabel(pick) : 'Not sorted';
 function MixingDesk({ place, name, songs, writes }: { place: string; name: string; songs: Song[]; writes: Writes }) {
   const [by, setBy] = useState<SplitBy>('family');
   const [choices, setChoices] = useState<SplitChoices>({ switched: {}, leftOut: new Set(), includeWeak: false });
-  const [focus, setFocus] = useState('');
+  /** Genres that become one playlist for each subgenre. */
   const [opened, setOpened] = useState<GenrePick[]>([]);
+  /** The genres the user went into, the current one last. */
+  const [trail, setTrail] = useState<GenrePick[]>([]);
+  const [focus, setFocus] = useState('');
   const songList = useRef<HTMLHeadingElement>(null);
+  const levelTitle = useRef<HTMLHeadingElement>(null);
+  const here = trail.at(-1) ?? null;
+  const cards = useMemo(() => cardsOf(songs, by, here, opened), [songs, by, here, opened]);
   const channels = useMemo(() => channelsOf(songs, by, opened), [songs, by, opened]);
   const plan = planSplit(name, channels, choices);
   const planned = new Set(plan.flatMap(p => p.trackIds));
   const guesses = songs.filter(s => planned.has(s.track.id) && isGuess(s.source)).length;
   const weak = songs.filter(s => s.group && isWeak(s)).length;
-  const biggest = Math.max(1, ...channels.map(c => c.songs.length));
-  const focused = channels.find(c => c.key === focus) ?? channels[0]!;
+  const biggest = Math.max(1, ...cards.map(c => c.songs.length));
+  const focused = focus === ALL ? null : cards.find(c => c.key === focus) ?? cards[0]!;
 
+  function goTo(next: GenrePick[]) {
+    setTrail(next);
+    setFocus('');
+    requestAnimationFrame(() => {
+      levelTitle.current?.focus({ preventScroll: true });
+      levelTitle.current?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  function splitFurther(card: Card) {
+    const pick = card.pick!;
+    if (!isOpened(pick)) {
+      const next = [...opened, pick];
+      setOpened(next);
+      // A genre that was off stays off. Otherwise its small subgenres start off, as everywhere.
+      if (!countOn(card, choices).on) setChoices(switchAll(cardsOf(songs, by, pick, next).flatMap(c => c.channels), false, choices));
+    }
+    goTo([...trail, pick]);
+  }
+  function putBackTogether(pick: GenrePick) {
+    const on = cards.some(c => countOn(c, choices).on);
+    setOpened(opened.filter(o => !pathTo(o).some(step => samePick(step, pick))));
+    setChoices({ ...choices, switched: { ...choices.switched, [keyOf(pick)]: on } });
+    goTo(trail.slice(0, -1));
+  }
+  const isOpened = (pick: GenrePick) => opened.some(o => samePick(o, pick));
   function leaveOut(song: Song) {
     const leftOut = new Set(choices.leftOut);
     if (!leftOut.delete(song.track.id)) leftOut.add(song.track.id);
     setChoices({ ...choices, leftOut });
   }
-  function seeSongs(channel: string) {
-    setFocus(channel);
+  function seeSongs(key: string) {
+    setFocus(key);
     songList.current?.scrollIntoView();
     songList.current?.focus({ preventScroll: true });
   }
@@ -78,45 +111,67 @@ function MixingDesk({ place, name, songs, writes }: { place: string; name: strin
   }
 
   return <section className="panel" aria-labelledby="desk-title">
-    <header><h2 id="desk-title">Split {name}</h2><p className="dim">{songCount(songs.length)}. Switch on the genres that should become their own playlist. Split a genre further to get its subgenres. Genres with one or two songs start off.</p></header>
+    <header><h2 id="desk-title">Split {name}</h2><p className="dim">{songCount(songs.length)}. Each genre that is on becomes a playlist. Split it further to get one for each subgenre. Genres with one or two songs start off.</p></header>
     <div className="bar start">
       <span className="segments" role="group" aria-label="Split by">{([['family', 'By family'], ['group', 'By genre']] as const).map(([value, label]) =>
-        <button key={value} aria-pressed={by === value} onClick={() => { setBy(value); setChoices({ ...choices, switched: {} }); setFocus(''); setOpened([]); }}>{label}</button>)}</span>
+        <button key={value} aria-pressed={by === value} onClick={() => { setBy(value); setChoices({ ...choices, switched: {} }); setOpened([]); setTrail([]); setFocus(''); }}>{label}</button>)}</span>
       {weak > 0 && <label className="check"><input type="checkbox" checked={choices.includeWeak} onChange={e => setChoices({ ...choices, includeWeak: e.target.checked })} />
         Include {songCount(weak)} with a weak guess, from the artist's other songs or name</label>}
     </div>
-    {opened.length > 0 && <div className="bar start">{opened.map(pick =>
-      <button key={keyOf(pick)} className="chip" style={{ '--c': familyColor(pickFamily(pick)) } as CSSProperties} aria-label={`Put ${pickLabel(pick)} back together`}
-        onClick={() => setOpened(opened.filter(o => !pathTo(o).some(step => samePick(step, pick))))}><i className="swatch" />{pickLabel(pick)} is split further<span aria-hidden="true">×</span></button>)}</div>}
-    <div className="desk">{channels.map(channel => {
-      const on = isOn(channel, choices);
-      const { pick } = channel;
+    {here && <div className="bar start level-bar">
+      <button className="btn" onClick={() => goTo(trail.slice(0, -1))}><span aria-hidden="true">‹&nbsp;</span>Back</button>
+      <h3 ref={levelTitle} tabIndex={-1}><button className="link" onClick={() => goTo([])}>All genres</button>
+        {trail.map((step, i) => <span key={keyOf(step)}><span aria-hidden="true"> › </span>
+          {step === here ? pickLabel(step) : <button className="link" onClick={() => goTo(trail.slice(0, i + 1))}>{pickLabel(step)}</button>}</span>)}</h3>
+      <button className="btn alt" onClick={() => putBackTogether(here)}>Keep {pickLabel(here)} as one playlist</button>
+    </div>}
+    <div className="desk">{cards.map(card => {
+      const { key, pick } = card;
       const family = pick && pickFamily(pick);
-      const going = pick ? channel.songs.filter(s => goesIn(s, choices)).length : channel.songs.length;
-      const label = nameOf(channel);
-      return <div key={channel.key} className="channel" data-on={on} data-focus={channel === focused}
+      const going = pick ? card.songs.filter(s => goesIn(s, choices)).length : card.songs.length;
+      const label = nameOf(card);
+      const opens = pick && canOpen(card.songs, pick);
+      const { on, of } = countOn(card, choices);
+      const allOn = of > 0 && on === of;
+      return <div key={key} className="channel" data-on={on > 0} data-focus={card === focused}
         style={{ '--c': familyColor(family), '--on': inkOn(family), '--lights': Math.ceil(going / biggest * LIGHTS) } as CSSProperties}>
         <span className="channel-count">{number(going)}</span>
         <span className="channel-meter" aria-hidden="true"><i /></span>
         <span className="channel-name">{label}</span>
         {pick
-          ? <button className="switch" aria-pressed={on} disabled={!going} aria-label={`Split out ${label}`} onClick={() => setChoices({ ...choices, switched: { ...choices.switched, [channel.key]: !on } })}>{on ? 'On' : 'Off'}</button>
+          ? <button className="switch" aria-pressed={allOn || (on > 0 && 'mixed')} disabled={!of} aria-label={`${opens ? 'All of ' : ''}${label}`}
+            onClick={() => setChoices(switchAll(card.channels, !allOn, choices))}>{!opens ? allOn ? 'On' : 'Off' : allOn ? 'All on' : on ? `${on} of ${of} on` : 'All off'}</button>
           : <span className="switch dim">Stays put</span>}
-        {pick && canOpen(channel.songs, pick) && <button className="link" onClick={() => setOpened([...opened, pick])} aria-label={`Split ${label} into subgenres`}>Split further</button>}
-        <button className="link" onClick={() => seeSongs(channel.key)} aria-label={`See the songs in ${label}`}>See songs</button>
+        {opens && <button className="btn" onClick={() => splitFurther(card)} aria-label={isOpened(pick) ? `See the subgenres of ${label}` : `Split ${label} further`}>{isOpened(pick) ? 'Subgenres' : 'Split further'}</button>}
+        <button className="link" onClick={() => seeSongs(key)} aria-label={`See the songs in ${label}`}>See songs</button>
       </div>;
     })}</div>
     <div className="master">
       <div><b role="status">{plan.length ? `${songCount(planned.size)} go into ${plan.length} new ${plan.length === 1 ? 'playlist' : 'playlists'}` : 'Switch on at least one genre'}</b>
-        <p className="dim">{plan.length ? `${guesses ? `${number(guesses)} of them use a guessed genre. ` : ''}${name} keeps all ${songCount(songs.length)}.` : 'Nothing changes until you create.'}</p></div>
+        <p className="dim">{plan.length ? `${here ? 'This counts all genres, not only the ones shown here. ' : ''}${guesses ? `${number(guesses)} of them use a guessed genre. ` : ''}${name} keeps all ${songCount(songs.length)}.` : 'Nothing changes until you create.'}</p></div>
       <button className="btn" disabled={!plan.length || writes.busy || writes.waiting > 0} onClick={split}>{plan.length > 1 ? `Create ${plan.length} playlists` : 'Create playlist'}</button>
     </div>
-    <h3 ref={songList} tabIndex={-1} className="song-list-title">{nameOf(focused)}: {songCount(focused.songs.length)}</h3>
-    <SongTable songs={focused.songs} place={place} extra={song => {
-      if (!focused.pick) return null;
-      if (!choices.includeWeak && isWeak(song)) return <span className="dim">Weak guess, stays out</span>;
+    <div className="bar">
+      <h3 ref={songList} tabIndex={-1} className="song-list-title">{focused ? nameOf(focused) : 'All songs'}: {songCount((focused?.songs ?? songs).length)}</h3>
+      {focused && <button className="link" onClick={() => setFocus(ALL)}>See all {songCount(songs.length)}</button>}
+    </div>
+    <SongSearch key={focused?.key ?? ALL} songs={focused?.songs ?? songs} place={place} extra={song => {
+      if (!song.group) return null;
+      if (!choices.includeWeak && isWeak(song)) return <span className="dim" data-tip="Its genre is a weak guess. Confirm it to put it in the split.">Stays out</span>;
       const out = choices.leftOut.has(song.track.id);
       return <button className="btn alt" aria-pressed={out} aria-label={`Leave out ${song.track.name}`} onClick={() => leaveOut(song)}>{out ? 'Put back' : 'Leave out'}</button>;
     }} />
   </section>;
+}
+
+/** A song table with its own search. */
+function SongSearch({ songs, place, extra }: { songs: Song[]; place: string; extra: (song: Song) => ReactNode }) {
+  const [text, setText] = useState('');
+  const [rows, setRows] = useState(ROWS);
+  const found = filterSongs(songs, { ...NO_FILTERS, text });
+  return <>
+    <input type="search" aria-label="Search these songs" placeholder="Search by song, artist or genre" value={text} onChange={e => { setText(e.target.value); setRows(ROWS); }} />
+    {found.length ? <SongTable songs={found.slice(0, rows)} place={place} extra={extra} /> : <p>No songs match.</p>}
+    {found.length > rows && <button className="btn alt" onClick={() => setRows(rows + ROWS)}>Show {number(Math.min(ROWS, found.length - rows))} more</button>}
+  </>;
 }

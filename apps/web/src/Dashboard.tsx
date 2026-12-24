@@ -82,7 +82,7 @@ export function Dashboard({ settings }: { settings: Partial<Settings> }) {
       <h1>Your library by genre</h1>{notices}
       {songs && !refresh.busy && !refresh.error && <p>No songs here yet. Like some songs in Spotify, then refresh.</p>}
     </div></div><div id="horizon" /></section>}</main>
-    <footer><p className="wrap dim"><button className="link" onClick={() => setShowLog(true)}>Activity</button> shows what Sortwave changed in Spotify. Songs and playlists come from <a href="https://open.spotify.com" target="_blank" rel="noreferrer">Spotify</a>. Genres come from <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a> tags, under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 3.0</a>.</p></footer>
+    <footer><p className="wrap dim"><button className="link" onClick={() => setShowLog(true)}>Activity</button> shows what you changed with Sortwave. Songs and playlists come from <a href="https://open.spotify.com" target="_blank" rel="noreferrer">Spotify</a>. Genres come from <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a> tags, under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 3.0</a>.</p></footer>
     {showLog && <ActivityDialog onClose={() => setShowLog(false)} />}
     <Tooltip />
   </>;

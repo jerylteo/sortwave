@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { canWrite, LoginNeededError } from '@sortwave/spotify';
+import { canWrite, LoginNeededError, type SpotifyTrack } from '@sortwave/spotify';
+import { setSkipped } from './activity.ts';
 import { remove, rename, undoRemove, type Removed } from './changes.ts';
 import { db, type Playlist, type Settings } from './db.ts';
 import { fileSongs, undoFiling, type Filed } from './filing.ts';
@@ -18,8 +19,10 @@ interface State {
   removed: Removed | null;
   /** Songs added to playlists just now, which undo takes out. */
   filed: Filed[];
+  /** The new like skipped just now, which undo puts back. */
+  skipped: SpotifyTrack | null;
 }
-const IDLE: State = { busy: false, message: '', error: '', loginNeeded: false, created: [], removed: null, filed: [] };
+const IDLE: State = { busy: false, message: '', error: '', loginNeeded: false, created: [], removed: null, filed: [], skipped: null };
 
 export interface Writes extends State {
   /** Playlists still to be created, also from an earlier visit. */
@@ -33,6 +36,7 @@ export interface Writes extends State {
   rename: (playlist: Playlist, name: string) => Promise<void>;
   remove: (playlist: Playlist) => Promise<void>;
   file: (songs: Filed[]) => Promise<void>;
+  skip: (track: SpotifyTrack) => Promise<void>;
   undo: () => Promise<void>;
   dismiss: () => void;
 }
@@ -96,18 +100,28 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
         return { filed };
       }, { filed });
     },
-    undo: () => change(async report => {
-      const { removed, filed } = state;
-      if (removed) {
-        report(`Bringing back ${removed.playlist.name}`);
-        await undoRemove(spotify, removed);
+    async skip(track) {
+      await setSkipped(track.id, true);
+      setState({ ...IDLE, skipped: track });
+    },
+    undo: async () => {
+      const { removed, filed, skipped } = state;
+      if (skipped) {
+        await setSkipped(skipped.id, false);
+        return setState(IDLE);
       }
-      for (const part of filed) {
-        report(`Taking songs out of ${part.playlist.name}`);
-        await undoFiling(spotify, part);
-      }
-      return {};
-    }, { removed: state.removed, filed: state.filed }),
+      await change(async report => {
+        if (removed) {
+          report(`Bringing back ${removed.playlist.name}`);
+          await undoRemove(spotify, removed);
+        }
+        for (const part of filed) {
+          report(`Taking songs out of ${part.playlist.name}`);
+          await undoFiling(spotify, part);
+        }
+        return {};
+      }, { removed, filed });
+    },
     dismiss: () => setState(IDLE),
   };
 }
