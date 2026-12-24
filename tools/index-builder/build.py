@@ -6,6 +6,9 @@ Output, one entry per line after a JSON header:
   I<ISRC><level><genre codes>
   A<Spotify artist ID><level><genre codes>
   N<normalised artist name><TAB><level><genre codes>
+  P<Spotify artist ID><country>
+  C<ISRC><countries>, only when the P lines of the song's artists do not already say it
+Countries are 2-letter ISO 3166-1 codes of where MusicBrainz places the artist.
 Levels: t = track, a = album, r = artist, i = inferred from the artist's other songs and albums.
 Each genre code is 2 base-62 digits, an index into the header's "genres" list.
 
@@ -28,6 +31,8 @@ MIN_VOTE_SHARE = 0.67
 MAX_GENRES = 3
 MIN_ISRCS = 5_000_000  # fewer means that something went wrong
 SUBGENRE_LINK = 1095  # link_type.id
+AREA_PART_LINK = 356  # link_type.id
+NOT_COUNTRIES = ("XE", "XW")  # MusicBrainz codes for Europe and worldwide
 
 # Too vague to sort by. When a track has only these, a more specific subgenre from the next level is used.
 GROUPS = Path(__file__).resolve().parents[2] / "packages" / "genre" / "src" / "groups.json"
@@ -150,11 +155,34 @@ def build(db, folder, out):
     codes = {g: B62[i // 62] + B62[i % 62] for i, (g, _) in enumerate(genres)}
     encode = lambda ids: "".join(codes[g] for g in ids)
 
+    # An artist's area can be a city, so go up to the closest area that has a country code.
+    db.execute(
+        f"""CREATE TABLE area_country AS
+        WITH RECURSIVE up(area, above, steps) AS (
+            SELECT area, area, 0 FROM (SELECT DISTINCT area FROM artist WHERE area IS NOT NULL)
+            UNION
+            SELECT up.area, l.parent, steps + 1 FROM up JOIN l_area_area l ON l.child = up.above
+            JOIN link ON link.id = l.link AND link_type = {AREA_PART_LINK}
+            WHERE steps < 8 AND up.above NOT IN (SELECT area FROM iso_3166_1))
+        SELECT up.area, arg_min(country, (steps, country)) AS country
+        FROM up JOIN iso_3166_1 iso ON iso.area = up.above WHERE country NOT IN {NOT_COUNTRIES} GROUP BY up.area;
+        CREATE TABLE artist_country AS SELECT artist.id AS artist, country FROM artist JOIN area_country USING (area)"""
+    )
+
     spotify_link = r"""SELECT DISTINCT regexp_extract(url.url, 'open\.spotify\.com/artist/([A-Za-z0-9]{22})', 1) AS id,
         link.artist FROM url JOIN l_artist_url link ON link.url = url.id"""
     artists = db.execute(
         f"""SELECT id, arg_max(level, (level, -artist)), arg_max(genres, (level, -artist)) FROM ({spotify_link}) JOIN artist_genre USING (artist)
         WHERE id <> '' GROUP BY id ORDER BY id"""
+    ).fetchall()
+
+    homes = db.execute(
+        f"""SELECT id, arg_min(country, artist) FROM ({spotify_link}) JOIN artist_country USING (artist)
+        WHERE id <> '' GROUP BY id ORDER BY id"""
+    ).fetchall()
+    code_homes = db.execute(
+        f"""SELECT isrc, string_agg(DISTINCT country, '' ORDER BY country) FROM code_artist JOIN artist_country USING (artist)
+        WHERE artist NOT IN (SELECT artist FROM ({spotify_link}) WHERE id <> '') GROUP BY isrc ORDER BY isrc"""
     ).fetchall()
 
     # Names are a last resort. Skip names shared by several artists, and artists already linked to a Spotify ID:
@@ -170,7 +198,7 @@ def build(db, folder, out):
     known = {a: (level, g) for a, level, g in db.execute("SELECT artist, level, genres FROM artist_genre").fetchall()}
     names = sorted((k, *known[a]) for k, a in owner.items() if a in known and a not in linked)
 
-    header = {"licence": "CC BY-NC-SA 3.0, genre data from MusicBrainz", "genres": [n for _, n in genres]}
+    header = {"licence": "CC BY-NC-SA 3.0, genre data from MusicBrainz", "genres": [n for _, n in genres], "countries": True}
     levels = dict.fromkeys("tari", 0)
     with gzip.open(out, "wt", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(header, ensure_ascii=False) + "\n")
@@ -184,8 +212,11 @@ def build(db, folder, out):
                 f.write(f"I{isrc}{level}{encode(g)}\n")
         f.writelines(f"A{artist}{level}{encode(g)}\n" for artist, level, g in artists)
         f.writelines(f"N{name}\t{level}{encode(g)}\n" for name, level, g in names)
+        f.writelines(f"P{artist}{country}\n" for artist, country in homes)
+        f.writelines(f"C{isrc}{countries}\n" for isrc, countries in code_homes)
     total = sum(levels.values())
-    print(f"{total} ISRCs {levels}, {len(artists)} Spotify artists, {len(names)} artist names, {Path(out).stat().st_size / 1e6:.0f} MB")
+    print(f"{total} ISRCs {levels}, {len(artists)} Spotify artists, {len(names)} artist names, "
+          f"countries for {len(homes)} artists and {len(code_homes)} more ISRCs, {Path(out).stat().st_size / 1e6:.0f} MB")
     if total < MIN_ISRCS:
         sys.exit(f"Expected at least {MIN_ISRCS} ISRCs")
 

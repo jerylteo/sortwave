@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { allGenres, families, findGenres, genreLabel, groupOf, mainGenre, resolveHit, wantedFor, genresAbove, hasSubgenres, isWithin } from './index.ts';
+import { allGenres, families, findGenres, genreLabel, groupOf, mainGenre, resolveHit, wantedFor, genresAbove, hasSubgenres, isWithin, resolveCountries } from './index.ts';
 
 const ARTIST = '0123456789012345678901';
 const FILE = [
@@ -8,6 +8,9 @@ const FILE = [
   'IGBAAA1100001t0001',
   `A${ARTIST}i02`,
   'N鄧紫棋\tr02',
+  `P${ARTIST}KR`,
+  'CGBAAA1100002KRUS',
+  'CGBAAA1100003JP',
 ].join('\n');
 const track = (isrc: string | null, id: string | null, name: string) => ({ isrc, artists: [{ id, name }] });
 const tracks = [
@@ -25,6 +28,7 @@ test.each([['gzipped', gzipSync(FILE)], ['already unpacked', Buffer.from(FILE)]]
     { level: 'name', genres: ['synthwave'] },
     null,
   ]);
+  expect(tracks.map(t => resolveCountries(t, found))).toEqual([['KR'], ['KR', 'US'], [], ['JP']]);
 });
 
 test('sorts by a specific genre before a vague one', () => {

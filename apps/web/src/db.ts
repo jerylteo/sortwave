@@ -11,7 +11,7 @@ export interface Playlist extends SpotifyPlaylist {
 }
 export interface PlaylistItem { playlistId: string; position: number; trackId: string; addedAt: string }
 /** Level is null when the genre file has nothing for the song. */
-export interface GenreRow { trackId: string; level: Level | null; genres: string[] }
+export interface GenreRow { trackId: string; level: Level | null; genres: string[]; /** Missing when it was looked up before countries were added. */ countries?: string[] }
 export interface Override { key: string; genre: string }
 
 /** One change that the user made with Sortwave. */

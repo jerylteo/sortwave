@@ -16,6 +16,8 @@ export interface Song {
   /** Null when there is no genre, or it is too broad to sort by. */
   group: string | null;
   source: Source;
+  /** Where its artists are from, as 2-letter codes. Empty when that is not known. */
+  countries: string[];
 }
 
 export const SOURCE_LABELS: Record<Source, string> = {
@@ -48,7 +50,7 @@ export function buildSongs(tracks: SpotifyTrack[], liked: Liked[], items: Playli
     const genre = own ?? mainGenre(row?.genres ?? []);
     return {
       track, genre, liked: likedAt.has(track.id), likedAt: likedAt.get(track.id) ?? null, playlistIds: [...addedTo.keys()], addedTo,
-      group: genre && groupOf(genre), source: own ? 'you' : row ? row.level ?? 'none' : 'waiting',
+      group: genre && groupOf(genre), source: own ? 'you' : row ? row.level ?? 'none' : 'waiting', countries: row?.countries ?? [],
     };
   });
 }
@@ -63,8 +65,11 @@ export interface Filters {
   /** First and last release year. */
   years: [number, number] | null;
   text: string;
+  /** A 2-letter code, or NO_COUNTRY. */
+  country: string;
 }
-export const NO_FILTERS: Filters = { place: '', source: '', genre: null, years: null, text: '' };
+export const NO_COUNTRY = 'unknown';
+export const NO_FILTERS: Filters = { place: '', source: '', country: '', genre: null, years: null, text: '' };
 
 const groupName = (song: Song) => song.group ?? NO_GROUP;
 /** Stands for songs without a family in the charts. */
@@ -85,6 +90,7 @@ export function filterSongs(songs: Song[], f: Filters, ...skip: (keyof Filters)[
   return songs.filter(s =>
     (off('place') || (f.place === 'liked' ? s.liked : s.playlistIds.includes(f.place)))
     && (off('source') || (f.source === 'guess' ? isGuess(s.source) : s.source === f.source))
+    && (off('country') || (f.country === NO_COUNTRY ? !s.countries.length : s.countries.includes(f.country)))
     && (off('genre') || matchesGenre(s, f.genre!))
     && (off('years') || (s.track.releaseYear !== null && s.track.releaseYear >= f.years![0] && s.track.releaseYear <= f.years![1]))
     && (off('text') || [s.track.name, s.genre ?? '', ...s.track.artists.map(a => a.name)].some(v => v.toLowerCase().includes(text))));
@@ -99,6 +105,13 @@ export function addedAt(song: Song, place = ''): string {
 
 /** Last added first. */
 export const newestFirst = (songs: Song[], place = '') => songs.toSorted((a, b) => addedAt(b, place).localeCompare(addedAt(a, place)));
+
+/** How many songs have an artist from each country, biggest first, and how many have none known. */
+export function countCountries(songs: Song[]): { known: { id: string; count: number }[]; unknown: number } {
+  const counts = new Map<string, number>();
+  for (const id of songs.flatMap(s => s.countries)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return { known: [...counts].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count), unknown: songs.filter(s => !s.countries.length).length };
+}
 
 /** Biggest first. Songs for which key gives null are left out. */
 export function countBy(songs: Song[], key: (song: Song) => string | null): { id: string; count: number }[] {

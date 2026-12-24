@@ -12,6 +12,8 @@ python tools/index-builder/build.py tables apps/web/public/genres.bin
 
 `fetch.py` keeps only the columns listed in `tables.py`. It stops when MusicBrainz has changed its schema.
 
+The file also says where artists are from. That is the country of the artist's area in MusicBrainz, and it can be missing.
+
 ## Genre groups
 
 `python tools/index-builder/genre_map.py tables` gives each MusicBrainz genre a group and writes `packages/genre/src/genre-map.json`. It also writes `genre-parents.json`, which says what each subgenre sits under, such as full-on under psytrance. To move a genre to another group, add it to that group in `packages/genre/src/groups.json` and run the script again.

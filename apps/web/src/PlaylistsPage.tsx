@@ -6,7 +6,7 @@ import { canOpen, keyOf, pathTo, pickLabel, samePick } from './genreTree.ts';
 import { addedAt, familyColor, filterSongs, inkOn, isGuess, newestFirst, NO_FILTERS, pickFamily, type GenrePick, type Song } from './library.ts';
 import { PlaylistDialog } from './PlaylistDialog.tsx';
 import { SongTable } from './SongTable.tsx';
-import { cardsOf, channelsOf, countOn, goesIn, isWeak, planSplit, switchAll, type Card, type Channel, type SplitBy, type SplitChoices } from './split.ts';
+import { cardsOf, channelsOf, countOn, goesIn, isWeak, planSplit, switchAll, type Card, type Channel, type SplitChoices } from './split.ts';
 import type { Writes } from './useWrites.ts';
 
 const LIGHTS = 20;
@@ -51,7 +51,6 @@ export function PlaylistsPage({ songs, playlists, notices, writes, detail }: Pag
 const nameOf = ({ pick }: Channel) => pick ? pickLabel(pick) : 'Not sorted';
 
 function MixingDesk({ place, name, songs, writes }: { place: string; name: string; songs: Song[]; writes: Writes }) {
-  const [by, setBy] = useState<SplitBy>('family');
   const [choices, setChoices] = useState<SplitChoices>({ switched: {}, leftOut: new Set(), includeWeak: false });
   /** Genres that become one playlist for each subgenre. */
   const [opened, setOpened] = useState<GenrePick[]>([]);
@@ -61,8 +60,8 @@ function MixingDesk({ place, name, songs, writes }: { place: string; name: strin
   const songList = useRef<HTMLHeadingElement>(null);
   const levelTitle = useRef<HTMLHeadingElement>(null);
   const here = trail.at(-1) ?? null;
-  const cards = useMemo(() => cardsOf(songs, by, here, opened), [songs, by, here, opened]);
-  const channels = useMemo(() => channelsOf(songs, by, opened), [songs, by, opened]);
+  const cards = useMemo(() => cardsOf(songs, here, opened), [songs, here, opened]);
+  const channels = useMemo(() => channelsOf(songs, opened), [songs, opened]);
   const plan = planSplit(name, channels, choices);
   const planned = new Set(plan.flatMap(p => p.trackIds));
   const guesses = songs.filter(s => planned.has(s.track.id) && isGuess(s.source)).length;
@@ -84,7 +83,7 @@ function MixingDesk({ place, name, songs, writes }: { place: string; name: strin
       const next = [...opened, pick];
       setOpened(next);
       // A genre that was off stays off. Otherwise its small subgenres start off, as everywhere.
-      if (!countOn(card, choices).on) setChoices(switchAll(cardsOf(songs, by, pick, next).flatMap(c => c.channels), false, choices));
+      if (!countOn(card, choices).on) setChoices(switchAll(cardsOf(songs, pick, next).flatMap(c => c.channels), false, choices));
     }
     goTo([...trail, pick]);
   }
@@ -112,12 +111,8 @@ function MixingDesk({ place, name, songs, writes }: { place: string; name: strin
 
   return <section className="panel" aria-labelledby="desk-title">
     <header><h2 id="desk-title">Split {name}</h2><p className="dim">{songCount(songs.length)}. Each genre that is on becomes a playlist. Split it further to get one for each subgenre. Genres with one or two songs start off.</p></header>
-    <div className="bar start">
-      <span className="segments" role="group" aria-label="Split by">{([['family', 'By family'], ['group', 'By genre']] as const).map(([value, label]) =>
-        <button key={value} aria-pressed={by === value} onClick={() => { setBy(value); setChoices({ ...choices, switched: {} }); setOpened([]); setTrail([]); setFocus(''); }}>{label}</button>)}</span>
-      {weak > 0 && <label className="check"><input type="checkbox" checked={choices.includeWeak} onChange={e => setChoices({ ...choices, includeWeak: e.target.checked })} />
-        Include {songCount(weak)} with a weak guess, from the artist's other songs or name</label>}
-    </div>
+    {weak > 0 && <label className="check"><input type="checkbox" checked={choices.includeWeak} onChange={e => setChoices({ ...choices, includeWeak: e.target.checked })} />
+      Include {songCount(weak)} with a weak guess, from the artist's other songs or name</label>}
     {here && <div className="bar start level-bar">
       <button className="btn" onClick={() => goTo(trail.slice(0, -1))}><span aria-hidden="true">‹&nbsp;</span>Back</button>
       <h3 ref={levelTitle} tabIndex={-1}><button className="link" onClick={() => goTo([])}>All genres</button>

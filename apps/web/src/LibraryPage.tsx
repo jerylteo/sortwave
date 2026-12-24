@@ -10,6 +10,7 @@ const PAGE = 100;
 export function LibraryPage({ songs, playlists, filters, onChange, notices, writes }: PageProps) {
   const [page, setPage] = useState({ filters, rows: PAGE });
   const found = useMemo(() => newestFirst(filterSongs(songs, filters), filters.place), [songs, filters]);
+  const forCountries = useMemo(() => filterSongs(songs, filters, 'country'), [songs, filters]);
   const forGenres = useMemo(() => filterSongs(songs, filters, 'genre'), [songs, filters]);
   const rows = page.filters === filters ? page.rows : PAGE; // new filters start at the top
 
@@ -17,7 +18,7 @@ export function LibraryPage({ songs, playlists, filters, onChange, notices, writ
     <section className="short-hero"><div className="wrap"><div className="hero-text">
       <h1>Library</h1><p>Confirm a guess or change a genre. Your changes stay in this browser. The songs you added last come first.</p>{notices}
     </div></div><div id="horizon" /></section>
-    <FilterBar filters={filters} songs={found} forGenres={forGenres} writes={writes} playlists={playlists} onChange={onChange} />
+    <FilterBar filters={filters} songs={found} forGenres={forGenres} forCountries={forCountries} writes={writes} playlists={playlists} onChange={onChange} />
     <div className="wrap grid"><section className="panel full" aria-label="Songs">
       <input type="search" aria-label="Search songs" placeholder="Search by song, artist or genre" value={filters.text} onChange={e => onChange({ text: e.target.value })} />
       {found.length > 0 ? <SongTable songs={found.slice(0, rows)} place={filters.place} /> : <p>No songs match. Try a different search or clear the filters.</p>}

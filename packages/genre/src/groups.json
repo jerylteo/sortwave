@@ -34,9 +34,9 @@
       "Downtempo": ["downtempo", "trip hop", "chillwave", "chillstep", "chillout", "lounge"]
     } },
     { "name": "Pop", "color": "#516b07", "groups": {
-      "Pop": ["pop", "pop rock", "easy listening", "children's music", "ballad"],
+      "Pop": ["pop", "dance-pop", "pop rock", "easy listening", "children's music", "ballad"],
       "Indie pop": ["indie pop", "bedroom pop", "dream pop", "alternative pop", "art pop", "chamber pop"],
-      "Synth-pop": ["synth-pop", "electropop", "dance-pop", "hyperpop", "electroclash", "futurepop", "electro swing"],
+      "Synth-pop": ["synth-pop", "electropop", "hyperpop", "electroclash", "futurepop", "electro swing"],
       "K-pop": ["k-pop", "korean ballad", "trot"],
       "J-pop": ["j-pop", "city pop", "enka", "kayōkyoku"],
       "C-pop": ["c-pop", "mandopop", "cantopop"]

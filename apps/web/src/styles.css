@@ -141,9 +141,6 @@ h3 { margin: 0; font: 700 18px/1.25 var(--display); }
 .playlist-list b { font-weight: 600; overflow-wrap: anywhere; }
 .playlist-list .strip { height: 10px; }
 .bar.start { justify-content: flex-start; }
-.segments { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.segments button { border: 0; background: none; min-height: 44px; padding: 0 16px; font-weight: 600; color: var(--dim); }
-.segments button[aria-pressed=true] { background: var(--ice); color: var(--sky); }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
 .check input { width: 20px; min-height: 20px; flex: none; accent-color: var(--ice); }
 
