@@ -14,9 +14,22 @@ export interface PlaylistItem { playlistId: string; position: number; trackId: s
 export interface GenreRow { trackId: string; level: Level | null; genres: string[] }
 export interface Override { key: string; genre: string }
 
+/** A playlist that is being created. Saved before each step, so that it can go on after a closed tab. */
+export interface WriteJob {
+  id: string;
+  createdAt: number;
+  name: string;
+  trackIds: string[];
+  /** True once Spotify was asked to create the playlist, even if no answer came. */
+  started: boolean;
+  playlistId: string | null;
+}
+
 export interface Settings {
   clientId: string;
   refreshToken: string;
+  /** What the user allowed at login. */
+  scope: string;
   loggedInAt: number;
   userId: string;
   likedTotal: number;
@@ -34,6 +47,7 @@ export const db = new Dexie('sortwave') as Dexie & {
   playlistItems: Table<PlaylistItem, [string, number]>;
   genres: EntityTable<GenreRow, 'trackId'>;
   overrides: EntityTable<Override, 'key'>;
+  writeJobs: EntityTable<WriteJob, 'id'>;
   settings: Table<{ key: string; value: unknown }, string>;
 };
 db.version(1).stores({
@@ -45,6 +59,7 @@ db.version(1).stores({
   overrides: 'key',
   settings: 'key',
 });
+db.version(2).stores({ writeJobs: 'id, createdAt' });
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K] | undefined> {
   return (await db.settings.get(key))?.value as Settings[K] | undefined;
@@ -59,22 +74,25 @@ export const overrideKey = (track: SpotifyTrack) => track.isrc ?? track.id;
 
 /** Removes everything that came from Spotify. Keeps the client ID and the user's own genre corrections. */
 export async function wipeLibrary(): Promise<void> {
-  const spotifyTables = [db.tracks, db.liked, db.playlists, db.playlistItems, db.genres];
+  const spotifyTables = [db.tracks, db.liked, db.playlists, db.playlistItems, db.genres, db.writeJobs];
   await db.transaction('rw', [...spotifyTables, db.settings], async () => {
     for (const table of spotifyTables) await table.clear();
-    await db.settings.where('key').noneOf(['clientId', 'refreshToken', 'loggedInAt', 'lastOpenedAt']).delete();
+    await db.settings.where('key').noneOf(['clientId', 'refreshToken', 'scope', 'loggedInAt', 'lastOpenedAt']).delete();
   });
 }
 
 export async function logOut(): Promise<void> {
   await wipeLibrary();
-  await db.settings.bulkDelete(['refreshToken', 'loggedInAt']);
+  await db.settings.bulkDelete(['refreshToken', 'scope', 'loggedInAt']);
 }
 
-const UNUSED_LIMIT_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const UNUSED_LIMIT_MS = 30 * DAY_MS;
+const JOB_LIMIT_MS = 7 * DAY_MS;
 
-export async function wipeIfUnused(now = Date.now()): Promise<void> {
+export async function removeOldData(now = Date.now()): Promise<void> {
   const last = await getSetting('lastOpenedAt');
   if (last && now - last > UNUSED_LIMIT_MS) await wipeLibrary();
+  await db.writeJobs.where('createdAt').below(now - JOB_LIMIT_MS).delete();
   await saveSettings({ lastOpenedAt: now });
 }

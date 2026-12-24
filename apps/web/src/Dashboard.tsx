@@ -7,12 +7,15 @@ import { db, logOut, type Playlist, type Settings } from './db.ts';
 import { buildSongs, familyColor, NO_FILTERS, pickFamily, type Filters, type Song } from './library.ts';
 import { LibraryPage } from './LibraryPage.tsx';
 import { MixPage } from './MixPage.tsx';
+import { PlaylistsPage } from './PlaylistsPage.tsx';
 import { forgetSession, goToLogin } from './spotify.ts';
 import { Tooltip } from './Tooltip.tsx';
 import { useRefresh, type Refresh } from './useRefresh.ts';
+import { useWrites, type Writes } from './useWrites.ts';
+import { WriteNotice } from './WriteNotice.tsx';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-const PAGES = { mix: 'Mix', library: 'Library' } as const;
+const PAGES = { mix: 'Mix', library: 'Library', playlists: 'Playlists' } as const;
 
 export interface PageProps {
   songs: Song[];
@@ -21,19 +24,24 @@ export interface PageProps {
   onChange: (next: Partial<Filters>) => void;
   moving: boolean;
   notices: ReactNode;
+  writes: Writes;
+  /** What follows the page name in the address, such as a playlist ID. */
+  detail: string;
 }
 
-function usePage(): keyof typeof PAGES {
+function usePage(): [page: keyof typeof PAGES, detail: string] {
   const hash = useSyncExternalStore(changed => {
     addEventListener('hashchange', changed);
     return () => removeEventListener('hashchange', changed);
   }, () => location.hash.slice(1));
-  return hash in PAGES ? hash as keyof typeof PAGES : 'mix';
+  const [page = '', detail = ''] = hash.split('/');
+  return page in PAGES ? [page as keyof typeof PAGES, detail] : ['mix', ''];
 }
 
 export function Dashboard({ settings }: { settings: Partial<Settings> }) {
   const refresh = useRefresh();
-  const page = usePage();
+  const writes = useWrites(settings);
+  const [page, detail] = usePage();
   const [filters, setFilters] = useState(NO_FILTERS);
   const [moving, setMoving] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
   const playlists = useLiveQuery(() => db.playlists.toArray(), []) ?? [];
@@ -41,10 +49,10 @@ export function Dashboard({ settings }: { settings: Partial<Settings> }) {
     Promise.all([db.tracks.toArray(), db.liked.toArray(), db.playlistItems.toArray(), db.genres.toArray(), db.overrides.toArray()]))), []);
   useEffect(() => { scrollTo(0, 0); }, [page]);
 
-  const notices = <Notices settings={settings} refresh={refresh} hasPlaylists={playlists.length > 0} />;
+  const notices = <Notices settings={settings} refresh={refresh} hasPlaylists={playlists.length > 0} writes={writes} />;
   const family = filters.genre && pickFamily(filters.genre);
-  const props: PageProps = { songs: useDeferredValue(songs) ?? [], playlists, filters, moving, notices, onChange: next => setFilters({ ...filters, ...next }) };
-  const Page = page === 'mix' ? MixPage : LibraryPage;
+  const props: PageProps = { songs: useDeferredValue(songs) ?? [], playlists, filters, moving, notices, writes, detail, onChange: next => setFilters({ ...filters, ...next }) };
+  const Page = { mix: MixPage, library: LibraryPage, playlists: PlaylistsPage }[page];
 
   return <>
     <Backdrop tint={family && familyColor(family)} moving={moving} tall={page === 'mix' && !!songs?.length} />
@@ -52,8 +60,8 @@ export function Dashboard({ settings }: { settings: Partial<Settings> }) {
       <Brand />
       <nav aria-label="Main">{Object.entries(PAGES).map(([id, name]) => <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}>{name}</a>)}</nav>
       <button className="btn alt motion" aria-pressed={moving} onClick={() => setMoving(!moving)}>Motion</button>
-      <button className="btn alt" onClick={refresh.run} disabled={refresh.busy}>{refresh.busy ? 'Refreshing' : 'Refresh'}</button>
-      <button className="btn alt" disabled={refresh.busy} onClick={() => logOut().then(forgetSession)}>Log out</button>
+      <button className="btn alt" onClick={refresh.run} disabled={refresh.busy || writes.busy}>{refresh.busy ? 'Refreshing' : 'Refresh'}</button>
+      <button className="btn alt" disabled={refresh.busy || writes.busy} onClick={() => logOut().then(forgetSession)}>Log out</button>
     </div></header>
     <main>{songs?.length ? <Page {...props} /> : <section className="short-hero"><div className="wrap"><div className="hero-text">
       <h1>Your library by genre</h1>{notices}
@@ -64,11 +72,12 @@ export function Dashboard({ settings }: { settings: Partial<Settings> }) {
   </>;
 }
 
-function Notices({ settings, refresh, hasPlaylists }: { settings: Partial<Settings>; refresh: Refresh; hasPlaylists: boolean }) {
+function Notices({ settings, refresh, writes, hasPlaylists }: { settings: Partial<Settings>; refresh: Refresh; writes: Writes; hasPlaylists: boolean }) {
   const loginEnds = (settings.loggedInAt ?? Date.now()) + LOGIN_LIFETIME_MS;
   const logInAgain = <button className="btn alt" onClick={() => goToLogin(settings.clientId!)}>Log in again</button>;
   return <>
     <p className="dim" role="status">{refresh.message}</p>
+    <WriteNotice writes={writes} />
     {refresh.error && <div className="notice" role="alert"><span>{refresh.error}</span>{refresh.loginNeeded && logInAgain}</div>}
     {!refresh.loginNeeded && Date.now() > loginEnds - WEEK_MS && <div className="notice"><span>Your Spotify login ends soon. Your genre changes are kept when you log in again.</span>{logInAgain}</div>}
     {settings.playlistsMissing && !refresh.busy && <div className="notice"><span>Spotify returned no playlists.{hasPlaylists ? ' You see the ones from last time.' : ' If you have some, refresh or log in again.'}</span>{logInAgain}</div>}

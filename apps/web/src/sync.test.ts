@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
 import type { Found } from '@sortwave/genre';
 import { SpotifyError, type SpotifyClient } from '@sortwave/spotify';
-import { db, getSetting, logOut, saveSettings, wipeIfUnused } from './db.ts';
+import { db, getSetting, logOut, saveSettings, removeOldData } from './db.ts';
 import { lookUpGenres } from './genres.ts';
 import { buildSongs, filterSongs, NO_FILTERS } from './library.ts';
 import { syncLibrary } from './sync.ts';
@@ -115,7 +115,7 @@ test('starts over for another Spotify account', async () => {
 });
 
 test('logging out or a month away removes Spotify data but keeps corrections', async () => {
-  for (const leave of [logOut, () => wipeIfUnused(NOW + 31 * DAY)]) {
+  for (const leave of [logOut, () => removeOldData(NOW + 31 * DAY)]) {
     await sync();
     await saveSettings({ clientId: 'id', refreshToken: 'r', lastOpenedAt: NOW });
     await db.overrides.put({ key: 'GBAAA1100001', genre: 'house' });

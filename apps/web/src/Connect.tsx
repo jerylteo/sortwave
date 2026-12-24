@@ -38,7 +38,7 @@ export function Connect({ clientId = '' }: { clientId?: string }) {
           <button className="btn">Log in with Spotify</button>
         </form>
       </section>
-      <p className="dim">Sortwave can only read your library. It cannot change anything in Spotify.</p>
+      <p className="dim">This login only lets Sortwave read your library. It asks again before it creates a playlist.</p>
     </main>
   </>;
 }

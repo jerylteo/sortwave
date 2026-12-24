@@ -66,6 +66,13 @@ test('asks for a new login when the refresh token has expired', async () => {
   await expect(client.get('/one')).rejects.toBeInstanceOf(LoginNeededError);
 });
 
+test('sends a failed write only once, because it may have worked', async () => {
+  answer(json({}, 502), json({ id: 'new' }));
+  await expect(client.post('/me/playlists', { name: 'A' })).rejects.toMatchObject({ status: 502 });
+  expect(apiCalls()).toHaveLength(1);
+  expect(apiCalls()[0]![1]).toMatchObject({ method: 'POST', body: '{"name":"A"}' });
+});
+
 test('checks the state before it uses a login code', async () => {
   const { url, pending } = await startLogin('id', 'http://127.0.0.1:5173/callback/');
   const sent = new URL(url).searchParams;
@@ -74,5 +81,5 @@ test('checks the state before it uses a login code', async () => {
   await expect(finishLogin(new URLSearchParams({ code: 'c', state: 'other' }), pending)).rejects.toThrow('this tab');
   await expect(finishLogin(new URLSearchParams({ code: 'c', state: pending.state }), null)).rejects.toThrow('this tab');
   answer();
-  expect(await finishLogin(new URLSearchParams({ code: 'c', state: pending.state }), pending)).toBe('refresh1');
+  expect(await finishLogin(new URLSearchParams({ code: 'c', state: pending.state }), pending)).toEqual({ refreshToken: 'refresh1', scope: '' });
 });
