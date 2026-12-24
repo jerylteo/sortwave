@@ -2,11 +2,18 @@
   "families": [
     { "name": "House", "color": "#02a4c5", "groups": {
       "House": ["house"],
-      "Techno": ["techno"],
-      "Trance": ["trance", "psytrance"],
-      "Disco": ["disco", "nu disco", "hi-nrg", "eurodance"],
-      "Hard dance": ["hardcore techno", "hardstyle", "gabber", "hands up"],
-      "EDM": ["edm", "electro", "club", "big beat", "moombahton"]
+      "Disco": ["disco", "nu disco", "hi-nrg", "eurodance"]
+    } },
+    { "name": "Techno", "color": "#78ff1e", "groups": {
+      "Techno": ["techno"]
+    } },
+    { "name": "Trance", "color": "#1ef0ff", "groups": {
+      "Trance": ["trance"],
+      "Psytrance": ["psytrance", "goa trance"]
+    } },
+    { "name": "EDM", "color": "#ae2494", "groups": {
+      "EDM": ["edm", "electro", "club", "big beat", "moombahton"],
+      "Hard dance": ["hardcore techno", "hardstyle", "gabber", "hands up"]
     } },
     { "name": "Bass", "color": "#f60e7b", "groups": {
       "Dubstep": ["dubstep", "brostep"],
@@ -20,9 +27,11 @@
     } },
     { "name": "Synth", "color": "#b54af8", "groups": {
       "Synthwave": ["synthwave", "chillsynth", "spacesynth", "vaporwave", "dark wave", "minimal wave"],
-      "Ambient": ["ambient", "new age", "drone", "space ambient", "dungeon synth", "psybient", "ambient dub", "field recording", "nature sounds"],
-      "Downtempo": ["downtempo", "trip hop", "chillwave", "chillstep", "chillout", "lounge"],
       "Electronica": ["electronica", "idm", "glitch", "leftfield", "indietronica", "folktronica", "industrial", "ebm", "progressive electronic", "bit music", "chiptune", "electroacoustic", "experimental electronic", "noise", "bitpop", "digital fusion", "hexd", "funktronica", "illbient"]
+    } },
+    { "name": "Chill", "color": "#d2f0a5", "groups": {
+      "Ambient": ["ambient", "new age", "drone", "space ambient", "dungeon synth", "psybient", "ambient dub", "field recording", "nature sounds"],
+      "Downtempo": ["downtempo", "trip hop", "chillwave", "chillstep", "chillout", "lounge"]
     } },
     { "name": "Pop", "color": "#516b07", "groups": {
       "Pop": ["pop", "pop rock", "easy listening", "children's music", "ballad"],

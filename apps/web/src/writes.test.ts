@@ -1,11 +1,12 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
 import type { SpotifyClient } from '@sortwave/spotify';
+import { describe, logActivity } from './activity.ts';
 import { fileSongs, undoFiling, type Filed } from './filing.ts';
 import { isSure, newLikes, suggester } from './inbox.ts';
 import { remove, rename, undoRemove } from './changes.ts';
 import { db, removeOldData, saveSettings } from './db.ts';
-import type { Song, Source } from './library.ts';
+import type { GenrePick, Song, Source } from './library.ts';
 import { channelsOf, isOn, planSplit, type SplitChoices } from './split.ts';
 import { freeName, planPlaylists, runWrites } from './writes.ts';
 
@@ -94,7 +95,7 @@ test('forgets playlists that were not created within a week', async () => {
 });
 
 const song = (id: string, group: string | null, source: Source = 'track'): Song => ({
-  track: { id, uri: '', name: id, isrc: null, artists: [], album: '', releaseYear: null }, liked: false, likedAt: null, playlistIds: [], genre: group, group, source,
+  track: { id, uri: '', name: id, isrc: null, artists: [], album: '', releaseYear: null }, liked: false, likedAt: null, playlistIds: [], addedTo: new Map(), genre: group?.toLowerCase() ?? null, group, source,
 });
 const songs = [
   ...ids(4).map(id => song(id, 'House')), ...ids(2, 10).map(id => song(id, 'Techno')), song('weak', 'House', 'inferred'), song('none', null, 'none'),
@@ -105,13 +106,18 @@ const plan = (more: Partial<SplitChoices> = {}, by: 'group' | 'family' = 'group'
 test('splits by genre, without small genres, weak guesses and unsorted songs', () => {
   expect(plan()).toEqual([{ name: 'Gym: House', trackIds: ids(4) }]);
   expect(plan({ includeWeak: true, leftOut: new Set(['t0']) })).toEqual([{ name: 'Gym: House', trackIds: ['t1', 't2', 't3', 'weak'] }]);
-  expect(plan({ switched: { House: false, Techno: true } })).toEqual([{ name: 'Gym: Techno', trackIds: ids(2, 10) }]);
-  expect(plan({}, 'family')).toEqual([{ name: 'Gym: House', trackIds: [...ids(4), ...ids(2, 10)] }]);
+  expect(plan({ switched: { 'group|House': false, 'group|Techno': true } })).toEqual([{ name: 'Gym: Techno', trackIds: ids(2, 10) }]);
+  expect(plan({}, 'family')).toEqual([{ name: 'Gym: House', trackIds: ids(4) }]);
+  const trance = ['trance', 'psytrance', 'full-on', 'full-on'].map((genre, i) => ({ ...song(`${genre}${i}`, i ? 'Psytrance' : 'Trance'), genre }));
+  const names = (...opened: GenrePick[]) => channelsOf(trance, 'family', opened).map(c => `${c.key} ${c.songs.length}`);
+  expect(names()).toEqual(['family|Trance 4']);
+  expect(names({ kind: 'family', id: 'Trance' })).toEqual(['group|Psytrance 3', 'exact|trance 1']);
+  expect(names({ kind: 'family', id: 'Trance' }, { kind: 'group', id: 'Psytrance' })).toEqual(['genre|full-on 2', 'exact|psytrance 1', 'exact|trance 1']);
 });
 
 test('never switches on a channel without songs to move', () => {
   const [house] = channelsOf([song('a', 'House', 'name')], 'group');
-  expect(isOn(house!, { switched: { House: true }, leftOut: new Set(), includeWeak: false })).toBe(false);
+  expect(isOn(house!, { switched: { 'group|House': true }, leftOut: new Set(), includeWeak: false })).toBe(false);
 });
 
 test('renames, removes and brings back a playlist with its songs', async () => {
@@ -127,6 +133,9 @@ test('renames, removes and brings back a playlist with its songs', async () => {
   await rename(client, created!, 'B');
   const playlist = (await db.playlists.get(created!.id))!;
   expect(playlist.name).toBe('B');
+
+  expect((await db.activity.toArray()).map(describe)).toEqual(['Created A with 1 song', 'Renamed A to B']);
+  expect((await db.activity.toArray())[0]!.songs).toEqual([{ id: 'x', name: 'x', artists: '' }]);
 
   const removed = await remove(client, playlist);
   expect(await db.playlists.count() + await db.playlistItems.count()).toBe(0);
@@ -185,15 +194,21 @@ test('the inbox holds recent likes outside your own playlists', () => {
 
 test('suggests a playlist by your last choice, then genre, then family', () => {
   const inPlaylist = (id: string, group: string, count: number) => ids(count).map(t => ({ ...song(`${id}${group}${t}`, group), playlistIds: [id] }));
-  const library = [...inPlaylist('techno', 'Techno', 4), ...inPlaylist('mixed', 'House', 2), ...inPlaylist('mixed', 'Techno', 2), ...inPlaylist('mixed', 'Trance', 2), ...inPlaylist('tiny', 'Metal', 1)];
-  const own = new Set(['techno', 'mixed', 'tiny']);
+  const library = [...inPlaylist('techno', 'Techno', 4), ...inPlaylist('mixed', 'House', 2), ...inPlaylist('mixed', 'Techno', 2), ...inPlaylist('mixed', 'Trance', 2), ...inPlaylist('hard', 'Hard dance', 4), ...inPlaylist('tiny', 'Metal', 1)];
+  const own = new Set(['techno', 'mixed', 'hard', 'tiny']);
   const suggest = suggester(library, own, []);
   expect(suggest(song('x', 'Techno'))).toBe('techno');
-  expect(suggest(song('x', 'House'))).toBe('techno'); // no playlist leans to House itself, and this one is all House family
+  expect(suggest(song('x', 'EDM'))).toBe('hard'); // no playlist leans to EDM itself, and this one is all in its family
   expect(suggest(song('x', 'Metal'))).toBeNull();
   expect(suggest(song('x', null))).toBeNull();
   const chosen = suggester(library, own, [{ group: 'Techno', playlistId: 'mixed' }, { group: 'Metal', playlistId: 'deleted' }]);
   expect(chosen(song('x', 'Techno'))).toBe('mixed');
   expect(chosen(song('x', 'Metal'))).toBeNull();
   expect([isSure(song('x', 'House')), isSure(song('x', 'House', 'artist'))]).toEqual([true, false]);
+});
+
+test('the activity log keeps the last 200 changes', async () => {
+  for (let i = 0; i < 203; i++) await logActivity('remove', { id: 'p', name: `P${i}` });
+  const names = (await db.activity.orderBy('id').toArray()).map(a => a.playlistName);
+  expect([names.length, names[0], names.at(-1)]).toEqual([200, 'P3', 'P202']);
 });

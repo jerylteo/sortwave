@@ -1,4 +1,5 @@
 import { ADD_LIMIT, addSongs, countItems, createPrivatePlaylist, findByDescription, type SpotifyClient } from '@sortwave/spotify';
+import { logActivity } from './activity.ts';
 import { db, getSetting, type Playlist, type WriteJob } from './db.ts';
 
 const NAME_LIMIT = 100;
@@ -69,5 +70,6 @@ async function runJob(client: SpotifyClient, job: WriteJob): Promise<Playlist> {
     await db.playlistItems.bulkPut(job.trackIds.map((trackId, position) => ({ playlistId, position, trackId, addedAt })));
     await db.writeJobs.delete(job.id);
   });
+  await logActivity('create', playlist, job.trackIds);
   return playlist;
 }

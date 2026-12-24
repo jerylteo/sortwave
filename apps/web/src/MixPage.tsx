@@ -8,6 +8,7 @@ import { Years } from './charts/Years.tsx';
 import type { PageProps } from './Dashboard.tsx';
 import { FilterBar } from './FilterBar.tsx';
 import { number, songCount } from './format.ts';
+import { samePick } from './genreTree.ts';
 import { countBy, filterSongs, NO_GROUP, type Filters, type GenrePick, type Song } from './library.ts';
 
 export function MixPage({ songs, playlists, filters, onChange, moving, notices, writes }: PageProps) {
@@ -22,7 +23,7 @@ export function MixPage({ songs, playlists, filters, onChange, moving, notices, 
   }), [songs, filters]);
   const known = forGenres.filter(s => s.group).length;
   const { genre, source } = filters;
-  const pickGenre = (pick: GenrePick) => onChange({ genre: genre?.kind === pick.kind && genre.id === pick.id ? null : pick });
+  const pickGenre = (pick: GenrePick | null) => onChange({ genre: samePick(genre, pick) ? null : pick });
 
   function openLibrary(next: Partial<Filters>) {
     onChange(next);
@@ -39,10 +40,10 @@ export function MixPage({ songs, playlists, filters, onChange, moving, notices, 
       </div></div>
       <Towers songs={forGenres} picked={genre} onPick={pickGenre} text={text} />
     </section>
-    <FilterBar filters={filters} songs={shown} writes={writes} playlists={playlists} onChange={onChange} />
+    <FilterBar filters={filters} songs={shown} forGenres={forGenres} writes={writes} playlists={playlists} onChange={onChange} />
     <div className="wrap grid">
       <section className="panel wide">
-        <header><h2>Every genre on one record</h2><p className="dim">Families in the middle, exact genres at the edge. Pick a slice to filter, or drag the record to spin it.</p></header>
+        <header><h2>Every genre on one record</h2><p className="dim">Families in the middle, exact genres at the edge. Pick a genre in the list to see its subgenres. Drag the record to spin it.</p></header>
         <GenreRecord songs={forGenres} picked={genre} moving={moving} onPick={pickGenre} />
       </section>
       <section className="panel narrow-panel">

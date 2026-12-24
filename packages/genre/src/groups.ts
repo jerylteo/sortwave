@@ -1,5 +1,6 @@
 import groups from './groups.json';
 import genreMap from './genre-map.json';
+import genreParents from './genre-parents.json';
 
 export interface Family { name: string; color: string; groups: string[] }
 
@@ -18,6 +19,18 @@ export function groupOf(genre: string): string | null {
 export function familyOf(group: string): Family | null {
   return familyByGroup.get(group) ?? null;
 }
+
+const parents = new Map<string, string>(Object.entries(genreParents));
+const withSubgenres = new Set(parents.values());
+
+/** The genres above this one inside its group, nearest first: "full-on" gives "psytrance". */
+export function genresAbove(genre: string): string[] {
+  const above: string[] = [];
+  for (let parent = parents.get(genre); parent; parent = parents.get(parent)) above.push(parent);
+  return above;
+}
+export const hasSubgenres = (genre: string) => withSubgenres.has(genre);
+export const isWithin = (genre: string, ancestor: string) => genre === ancestor || genresAbove(genre).includes(ancestor);
 
 export const allGenres: string[] = [...groupByGenre.keys()];
 

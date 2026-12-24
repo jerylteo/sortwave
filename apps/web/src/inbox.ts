@@ -14,7 +14,7 @@ export function newLikes(songs: Song[], ownPlaylists: Set<string>, skipped: Set<
     .sort((a, b) => Date.parse(b.likedAt!) - Date.parse(a.likedAt!));
 }
 
-/** Suggests the playlist the user last chose for the genre, or else the one that leans most towards the genre or its family. */
+/** Suggests the playlist the user last chose for the genre, or else the one that leans most towards the exact genre, its group or its family. */
 export function suggester(songs: Song[], ownPlaylists: Set<string>, destinations: Destination[]): (song: Song) => string | null {
   const totals = new Map<string, number>();
   const counts = new Map<string, Map<string, number>>();
@@ -28,6 +28,7 @@ export function suggester(songs: Song[], ownPlaylists: Set<string>, destinations
     for (const id of song.playlistIds) {
       if (!ownPlaylists.has(id)) continue;
       totals.set(id, (totals.get(id) ?? 0) + 1);
+      add(`genre ${song.genre}`, id);
       add(`group ${song.group}`, id);
       if (family) add(`family ${family}`, id);
     }
@@ -41,7 +42,7 @@ export function suggester(songs: Song[], ownPlaylists: Set<string>, destinations
     return found;
   };
   const chosen = new Map(destinations.filter(d => ownPlaylists.has(d.playlistId)).map(d => [d.group, d.playlistId]));
-  return song => song.group && (chosen.get(song.group) ?? best(`group ${song.group}`, GROUP_SHARE) ?? best(`family ${familyName(song)}`, FAMILY_SHARE));
+  return song => song.group && (chosen.get(song.group) ?? best(`genre ${song.genre}`, GROUP_SHARE) ?? best(`group ${song.group}`, GROUP_SHARE) ?? best(`family ${familyName(song)}`, FAMILY_SHARE));
 }
 
 /** Songs that can be filed together, because their genre is no guess. */

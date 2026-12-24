@@ -5,6 +5,8 @@ Usage: python genre_map.py <dir filled by fetch.py>
 A genre takes the group of its nearest ancestor that is named in groups.json, following
 MusicBrainz's subgenre links. Genres that reach no group are listed as "Other".
 Hand corrections go in groups.json: name the genre in the group it belongs to.
+
+Also writes genre-parents.json: the genre that each subgenre sits under inside its group.
 """
 import json
 import sys
@@ -18,6 +20,24 @@ def rows(path):
     with open(path, encoding="utf-8") as f:
         for line in f:
             yield line.rstrip("\n").split("\t")
+
+
+def nearest_parents(group_of, parents):
+    """Keep one parent for each genre: the most specific one in the same group."""
+    inside = {n: {p for p in parents.get(n, []) if group_of.get(p) == g and p != n} for n, g in group_of.items()}
+
+    def above(name):
+        found, todo = set(), list(inside[name])
+        while todo:
+            parent = todo.pop()
+            if parent not in found:
+                found.add(parent)
+                todo.extend(inside[parent])
+        return found
+
+    ancestors = {n: above(n) for n in inside}
+    # A genre that is its own ancestor would make a loop, so it gets no parent.
+    return {n: max(sorted(ps), key=lambda p: len(ancestors[p])) for n, ps in sorted(inside.items()) if ps and n not in ancestors[n]}
 
 
 def main(folder):
@@ -55,6 +75,8 @@ def main(folder):
         result[name] = find(name, [SUBGENRE]) or find(name, [SUBGENRE, FUSION, INFLUENCE]) or "Other"
     out = GENRE_DIR / "genre-map.json"
     out.write_text(json.dumps(result, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
+    tree = nearest_parents(result, parents[SUBGENRE])
+    (GENRE_DIR / "genre-parents.json").write_text(json.dumps(tree, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
     other = [n for n, g in result.items() if g == "Other"]
     print(f"{len(result)} genres, {len(other)} in Other, not in MusicBrainz: {unknown}")
     return result, other

@@ -1,4 +1,5 @@
 import { ADD_LIMIT, addSongs, getSnapshot, removeSongs, type SpotifyClient } from '@sortwave/spotify';
+import { logActivity } from './activity.ts';
 import { db, type Playlist } from './db.ts';
 import { syncPlaylistItems } from './sync.ts';
 
@@ -24,6 +25,7 @@ export async function fileSongs(client: SpotifyClient, playlist: Playlist, track
       await db.playlistItems.bulkPut(part.map(trackId => ({ playlistId: playlist.id, position: position++, trackId, addedAt })));
       await storeSnapshot(playlist.id, newSnapshotId, part.length);
     });
+    await logActivity('add', playlist, part);
     onAdded({ playlist, trackIds: part });
   }
 }
@@ -34,6 +36,7 @@ export async function undoFiling(client: SpotifyClient, { playlist, trackIds }: 
     const removed = await db.playlistItems.where('playlistId').equals(playlist.id).and(i => trackIds.includes(i.trackId)).delete();
     await storeSnapshot(playlist.id, snapshotId, -removed);
   });
+  await logActivity('takeOut', playlist, trackIds);
 }
 
 const storeSnapshot = (id: string, snapshotId: string, added: number) =>

@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { allGenres, families, findGenres, genreLabel, groupOf, mainGenre, resolveHit, wantedFor } from './index.ts';
+import { allGenres, families, findGenres, genreLabel, groupOf, mainGenre, resolveHit, wantedFor, genresAbove, hasSubgenres, isWithin } from './index.ts';
 
 const ARTIST = '0123456789012345678901';
 const FILE = [
@@ -40,6 +40,15 @@ test('puts subgenres in the group a listener expects', () => {
   };
   expect(Object.fromEntries(Object.keys(expected).map(g => [g, groupOf(g)]))).toEqual(expected);
   expect(groupOf('electronic')).toBeNull();
+});
+
+test('knows what each subgenre sits under', () => {
+  expect(genresAbove('full-on')).toEqual(['psytrance']);
+  expect(genresAbove('psytrance')).toEqual([]);
+  expect(isWithin('melodic death metal', 'metal')).toBe(true);
+  expect(isWithin('metal', 'melodic death metal')).toBe(false);
+  expect([hasSubgenres('psytrance'), hasSubgenres('night full-on')]).toEqual([true, false]);
+  for (const genre of allGenres) for (const above of genresAbove(genre)) expect(groupOf(above)).toBe(groupOf(genre));
 });
 
 test('every group belongs to one family', () => {

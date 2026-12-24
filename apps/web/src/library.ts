@@ -1,4 +1,4 @@
-import { families, familyOf, groupOf, mainGenre, type Level } from '@sortwave/genre';
+import { families, familyOf, groupOf, isWithin, mainGenre, type Level } from '@sortwave/genre';
 import type { SpotifyTrack } from '@sortwave/spotify';
 import type { GenreRow, Liked, Override, PlaylistItem } from './db.ts';
 import { overrideKey } from './db.ts';
@@ -10,6 +10,8 @@ export interface Song {
   liked: boolean;
   likedAt: string | null;
   playlistIds: string[];
+  /** When the song was last added to each playlist. */
+  addedTo: Map<string, string>;
   genre: string | null;
   /** Null when there is no genre, or it is too broad to sort by. */
   group: string | null;
@@ -33,24 +35,27 @@ export function buildSongs(tracks: SpotifyTrack[], liked: Liked[], items: Playli
   const likedAt = new Map(liked.map(l => [l.trackId, l.addedAt]));
   const rows = new Map(genres.map(g => [g.trackId, g]));
   const yours = new Map(overrides.map(o => [o.key, o.genre]));
-  const playlists = new Map<string, Set<string>>();
+  const playlists = new Map<string, Map<string, string>>();
   for (const item of items) {
-    const ids = playlists.get(item.trackId) ?? new Set();
-    playlists.set(item.trackId, ids.add(item.playlistId));
+    const added = playlists.get(item.trackId) ?? new Map<string, string>();
+    if (item.addedAt >= (added.get(item.playlistId) ?? '')) added.set(item.playlistId, item.addedAt);
+    playlists.set(item.trackId, added);
   }
   return tracks.map(track => {
     const row = rows.get(track.id);
+    const addedTo = playlists.get(track.id) ?? new Map<string, string>();
     const own = yours.get(overrideKey(track));
     const genre = own ?? mainGenre(row?.genres ?? []);
     return {
-      track, genre, liked: likedAt.has(track.id), likedAt: likedAt.get(track.id) ?? null, playlistIds: [...playlists.get(track.id) ?? []],
+      track, genre, liked: likedAt.has(track.id), likedAt: likedAt.get(track.id) ?? null, playlistIds: [...addedTo.keys()], addedTo,
       group: genre && groupOf(genre), source: own ? 'you' : row ? row.level ?? 'none' : 'waiting',
     };
   });
 }
 
 export const NO_GROUP = 'Not sorted';
-export interface GenrePick { kind: 'family' | 'group' | 'genre'; id: string }
+/** A genre includes its subgenres. Exact leaves them out. */
+export interface GenrePick { kind: 'family' | 'group' | 'genre' | 'exact'; id: string }
 export interface Filters {
   place: string;
   source: string;
@@ -69,7 +74,8 @@ export const familyName = (song: Song) => (song.group && familyOf(song.group)?.n
 
 function matchesGenre(song: Song, pick: GenrePick): boolean {
   if (pick.kind === 'family') return familyName(song) === pick.id;
-  return pick.kind === 'group' ? groupName(song) === pick.id : song.genre === pick.id;
+  if (pick.kind === 'group') return groupName(song) === pick.id;
+  return pick.kind === 'exact' ? song.genre === pick.id : !!song.genre && isWithin(song.genre, pick.id);
 }
 
 /** Pass skip to leave one filter out, so that a chart does not filter itself. */
@@ -83,6 +89,16 @@ export function filterSongs(songs: Song[], f: Filters, ...skip: (keyof Filters)[
     && (off('years') || (s.track.releaseYear !== null && s.track.releaseYear >= f.years![0] && s.track.releaseYear <= f.years![1]))
     && (off('text') || [s.track.name, s.genre ?? '', ...s.track.artists.map(a => a.name)].some(v => v.toLowerCase().includes(text))));
 }
+
+/** When a song was added to a place: "liked", a playlist, or anywhere for an empty place. Empty when Spotify does not say. */
+export function addedAt(song: Song, place = ''): string {
+  if (place === 'liked') return song.likedAt ?? '';
+  if (place) return song.addedTo.get(place) ?? '';
+  return [song.likedAt ?? '', ...song.addedTo.values()].reduce((a, b) => a > b ? a : b);
+}
+
+/** Last added first. */
+export const newestFirst = (songs: Song[], place = '') => songs.toSorted((a, b) => addedAt(b, place).localeCompare(addedAt(a, place)));
 
 /** Biggest first. Songs for which key gives null are left out. */
 export function countBy(songs: Song[], key: (song: Song) => string | null): { id: string; count: number }[] {
@@ -111,7 +127,7 @@ export function pickFamily(pick: GenrePick): string | null {
   return (group && familyOf(group)?.name) || null;
 }
 /** The text colour that reads best on a family colour. */
-export const inkOn = (family: string | null) => family === 'Pop' || family === 'Hip hop' ? '#ffffff' : '#12062b';
+export const inkOn = (family: string | null) => family && ['Pop', 'Hip hop', 'EDM'].includes(family) ? '#ffffff' : '#12062b';
 
 /** Whether a mark fades because another genre is picked. */
 export function isFaded(pick: GenrePick | null, mark: { family: string | null; group?: string; genre?: string }): boolean {
@@ -119,5 +135,7 @@ export function isFaded(pick: GenrePick | null, mark: { family: string | null; g
   if (pick.kind === 'family') return mark.family !== pick.id;
   const group = pick.kind === 'group' ? pick.id : groupOf(pick.id) ?? NO_GROUP;
   if (!mark.group) return (familyOf(group)?.name ?? null) !== mark.family;
-  return mark.group !== group || (pick.kind === 'genre' && !!mark.genre && mark.genre !== pick.id);
+  if (mark.group !== group) return true;
+  if (pick.kind === 'group' || !mark.genre) return false;
+  return pick.kind === 'exact' ? mark.genre !== pick.id : !isWithin(mark.genre, pick.id);
 }
