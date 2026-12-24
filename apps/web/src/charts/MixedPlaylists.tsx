@@ -30,7 +30,7 @@ export function MixedPlaylists({ playlists, songs, picked, onOpen }: Props) {
   </>;
 }
 
-function Strip({ songs, picked }: { songs: Song[]; picked: GenrePick | null }) {
+export function Strip({ songs, picked = null }: { songs: Song[]; picked?: GenrePick | null }) {
   const counts = new Map(countBy(songs, familyName).map(c => [c.id, c.count]));
   const rest = songs.length - [...counts.values()].reduce((a, b) => a + b, 0);
   const parts = [...families.flatMap(f => counts.has(f.name) ? [{ family: f.name as string | null, count: counts.get(f.name)! }] : []), ...(rest ? [{ family: null, count: rest }] : [])];

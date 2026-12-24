@@ -4,7 +4,7 @@ See your Spotify liked songs and playlists by genre.
 
 Sortwave is a static website with no server. Your library and your Spotify login stay in your browser. Spotify does not share genres, so Sortwave looks them up in one file built from [MusicBrainz](https://musicbrainz.org) tags. Every genre shows how it was found, and you can confirm or change it.
 
-This is an early version. It can log in, read your library, and chart it by genre, release year and playlist. It cannot change anything in Spotify yet.
+This is an early version. It can log in, read your library, chart it by genre, release year and playlist, and split a playlist into new private playlists by genre. It never changes your existing playlists. Spotify asks for your permission before Sortwave creates the first one.
 
 ## Run it
 

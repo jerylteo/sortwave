@@ -10,7 +10,7 @@ import { FilterBar } from './FilterBar.tsx';
 import { number, songCount } from './format.ts';
 import { countBy, filterSongs, NO_GROUP, type Filters, type GenrePick, type Song } from './library.ts';
 
-export function MixPage({ songs, playlists, filters, onChange, moving, notices }: PageProps) {
+export function MixPage({ songs, playlists, filters, onChange, moving, notices, writes }: PageProps) {
   const text = useRef<HTMLDivElement>(null);
   /** Each chart leaves out its own filter and follows the others. */
   const { shown, forGenres, forSources, forYears, forPlaylists } = useMemo(() => ({
@@ -39,7 +39,7 @@ export function MixPage({ songs, playlists, filters, onChange, moving, notices }
       </div></div>
       <Towers songs={forGenres} picked={genre} onPick={pickGenre} text={text} />
     </section>
-    <FilterBar filters={filters} count={shown.length} playlists={playlists} onChange={onChange} />
+    <FilterBar filters={filters} songs={shown} writes={writes} playlists={playlists} onChange={onChange} />
     <div className="wrap grid">
       <section className="panel wide">
         <header><h2>Every genre on one record</h2><p className="dim">Families in the middle, exact genres at the edge. Pick a slice to filter, or drag the record to spin it.</p></header>
@@ -56,8 +56,8 @@ export function MixPage({ songs, playlists, filters, onChange, moving, notices }
         <Years songs={forYears} all={songs} picked={filters.years} onPick={years => onChange({ years })} />
       </section>
       <section className="panel full">
-        <header><h2>Which playlists are mixed up?</h2><p className="dim">Most mixed first. The percentage is the biggest family's share of the songs that have a genre. Open a playlist to see its songs.</p></header>
-        <MixedPlaylists playlists={playlists} songs={forPlaylists} picked={genre} onOpen={place => openLibrary({ place })} />
+        <header><h2>Which playlists are mixed up?</h2><p className="dim">Most mixed first. The percentage is the biggest family's share of the songs that have a genre. Open a playlist to split it.</p></header>
+        <MixedPlaylists playlists={playlists} songs={forPlaylists} picked={genre} onOpen={id => { location.hash = `playlists/${id}`; }} />
       </section>
     </div>
   </>;

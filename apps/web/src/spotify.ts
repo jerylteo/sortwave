@@ -1,4 +1,4 @@
-import { Session, SpotifyClient, startLogin, type PendingLogin } from '@sortwave/spotify';
+import { canWrite, READ_SCOPES, Session, SpotifyClient, startLogin, WRITE_SCOPES, type PendingLogin } from '@sortwave/spotify';
 import { getSetting, saveSettings } from './db.ts';
 
 const PENDING = 'sortwave-login';
@@ -14,15 +14,17 @@ const session = new Session({
 export const spotify = new SpotifyClient(session);
 export const forgetSession = () => session.forgetAccessToken();
 
-export async function goToLogin(clientId: string): Promise<void> {
+/** Asks to change playlists when write is set, or when the user allowed it before. */
+export async function goToLogin(clientId: string, { write = false } = {}): Promise<void> {
   await saveSettings({ clientId });
-  const { url, pending } = await startLogin(clientId, redirectUri());
-  sessionStorage.setItem(PENDING, JSON.stringify(pending));
+  const scopes = write || canWrite(await getSetting('scope')) ? [...READ_SCOPES, ...WRITE_SCOPES] : READ_SCOPES;
+  const { url, pending } = await startLogin(clientId, redirectUri(), scopes);
+  sessionStorage.setItem(PENDING, JSON.stringify({ ...pending, page: location.hash }));
   location.assign(url);
 }
 
 /** The login details can be used once. */
-export function takePendingLogin(): PendingLogin | null {
+export function takePendingLogin(): (PendingLogin & { page: string }) | null {
   const saved = sessionStorage.getItem(PENDING);
   sessionStorage.removeItem(PENDING);
   return saved ? JSON.parse(saved) : null;
