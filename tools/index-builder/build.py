@@ -1,7 +1,6 @@
 """Turn a MusicBrainz dump into one genre index file.
 
-Usage: python build.py <dir with core and derived tables> <output .bin>
-Unpack mbdump.tar.bz2 and mbdump-derived.tar.bz2 into the same folder first; README.md lists the tables.
+Usage: python build.py <dir filled by fetch.py> <output .bin>
 
 Output, one entry per line after a JSON header:
   I<ISRC><level><genre codes>
@@ -15,57 +14,31 @@ Genre tags are MusicBrainz supplementary data, CC BY-NC-SA 3.0. So is this outpu
 import gzip
 import json
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 
 import duckdb
 
+from tables import TABLES
+
 B62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 COMPILATION = 1  # release_group_secondary_type.id
 MIN_VOTE_SHARE = 0.67
 MAX_GENRES = 3
+MIN_ISRCS = 5_000_000  # fewer means that something went wrong
 SUBGENRE_LINK = 1095  # link_type.id
 
 # Too vague to sort by. When a track has only these, a more specific subgenre from the next level is used.
 GROUPS = Path(__file__).resolve().parents[2] / "packages" / "genre" / "src" / "groups.json"
 VAGUE = tuple(json.loads(GROUPS.read_text(encoding="utf-8"))["vague"])
 
-# table -> {column position in the dump: name}
-TABLES = {
-    "tag": {0: "id INTEGER", 1: "name VARCHAR"},
-    "genre": {0: "id INTEGER", 2: "name VARCHAR"},
-    "recording_tag": {0: "entity INTEGER", 1: "tag INTEGER", 2: "votes INTEGER"},
-    "release_group_tag": {0: "entity INTEGER", 1: "tag INTEGER", 2: "votes INTEGER"},
-    "artist_tag": {0: "entity INTEGER", 1: "tag INTEGER", 2: "votes INTEGER"},
-    "isrc": {1: "recording INTEGER", 2: "isrc VARCHAR"},
-    "recording": {0: "id INTEGER", 3: "artist_credit INTEGER"},
-    "track": {2: "recording INTEGER", 3: "medium INTEGER"},
-    "medium": {0: "id INTEGER", 1: "release INTEGER"},
-    "release": {0: "id INTEGER", 4: "release_group INTEGER"},
-    "release_group": {0: "id INTEGER", 3: "artist_credit INTEGER"},
-    "release_group_secondary_type_join": {0: "release_group INTEGER", 1: "secondary_type INTEGER"},
-    "artist_credit_name": {0: "artist_credit INTEGER", 2: "artist INTEGER"},
-    "artist": {0: "id INTEGER", 2: "name VARCHAR"},
-    "artist_alias": {1: "artist INTEGER", 2: "name VARCHAR"},
-    "l_genre_genre": {1: "link INTEGER", 2: "parent INTEGER", 3: "child INTEGER"},
-    "link": {0: "id INTEGER", 1: "link_type INTEGER"},
-    "l_artist_url": {2: "artist INTEGER", 3: "url INTEGER"},
-    "url": {0: "id INTEGER", 2: "url VARCHAR"},
-}
-
 
 def load(db, folder, table, columns):
-    path = folder / table
-    with open(path, encoding="utf-8") as f:
-        width = f.readline().count("\t") + 1
-    names = ", ".join(f"'c{i}': 'VARCHAR'" for i in range(width))
-    picked = ", ".join(
-        f"CAST(c{i} AS {spec.split()[1]}) AS {spec.split()[0]}" for i, spec in columns.items()
-    )
-    where = "WHERE c2 LIKE '%open.spotify.com/artist/%'" if table == "url" else ""
+    types = dict(spec.split() for spec in columns.values())
     db.execute(
-        f"""CREATE TABLE "{table}" AS SELECT {picked} FROM read_csv('{path}', delim='\t', quote='', escape='',
-            header=false, nullstr='\\N', auto_detect=false, columns={{{names}}}) {where}"""
+        f"""CREATE TABLE "{table}" AS SELECT * FROM read_csv('{folder / table}', delim='\t', quote='', escape='',
+            header=false, nullstr='\\N', auto_detect=false, columns={types})"""
     )
 
 
@@ -82,13 +55,19 @@ def top_genres(db, name, source):
 
 
 def normalise(name):
-    """Letters and digits only, lower case. src/indexcheck.js does the same."""
+    """Letters and digits only, lower case. packages/genre/src/file.ts does the same."""
     text = unicodedata.normalize("NFKC", name).lower()
     return "".join(ch for ch in text if unicodedata.category(ch)[0] in "LN")
 
 
 def main(folder, out):
-    db = duckdb.connect()
+    with tempfile.TemporaryDirectory(dir=folder) as scratch:
+        # On disk, so that it also fits a machine with 8 GB of memory.
+        with duckdb.connect(f"{scratch}/build.duckdb", config={"memory_limit": "4GB"}) as db:
+            build(db, folder, out)
+
+
+def build(db, folder, out):
     db.execute("SET preserve_insertion_order = false")
     for table, columns in TABLES.items():
         load(db, folder, table, columns)
@@ -171,14 +150,10 @@ def main(folder, out):
     codes = {g: B62[i // 62] + B62[i % 62] for i, (g, _) in enumerate(genres)}
     encode = lambda ids: "".join(codes[g] for g in ids)
 
-    isrcs = db.execute(
-        """SELECT b.key, coalesce(r.level, b.level), coalesce(r.genres, b.genres)
-        FROM best b LEFT JOIN refined r USING (key) ORDER BY b.key"""
-    ).fetchall()
     spotify_link = r"""SELECT DISTINCT regexp_extract(url.url, 'open\.spotify\.com/artist/([A-Za-z0-9]{22})', 1) AS id,
         link.artist FROM url JOIN l_artist_url link ON link.url = url.id"""
     artists = db.execute(
-        f"""SELECT id, arg_max(level, level), arg_max(genres, level) FROM ({spotify_link}) JOIN artist_genre USING (artist)
+        f"""SELECT id, arg_max(level, (level, -artist)), arg_max(genres, (level, -artist)) FROM ({spotify_link}) JOIN artist_genre USING (artist)
         WHERE id <> '' GROUP BY id ORDER BY id"""
     ).fetchall()
 
@@ -196,13 +171,23 @@ def main(folder, out):
     names = sorted((k, *known[a]) for k, a in owner.items() if a in known and a not in linked)
 
     header = {"licence": "CC BY-NC-SA 3.0, genre data from MusicBrainz", "genres": [n for _, n in genres]}
+    levels = dict.fromkeys("tari", 0)
     with gzip.open(out, "wt", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(header, ensure_ascii=False) + "\n")
-        f.writelines(f"I{isrc}{level}{encode(g)}\n" for isrc, level, g in isrcs)
+        rows = db.execute(
+            """SELECT b.key, coalesce(r.level, b.level), coalesce(r.genres, b.genres)
+            FROM best b LEFT JOIN refined r USING (key) ORDER BY b.key"""
+        )
+        while batch := rows.fetchmany(100_000):
+            for isrc, level, g in batch:
+                levels[level] += 1
+                f.write(f"I{isrc}{level}{encode(g)}\n")
         f.writelines(f"A{artist}{level}{encode(g)}\n" for artist, level, g in artists)
         f.writelines(f"N{name}\t{level}{encode(g)}\n" for name, level, g in names)
-    levels = {level: sum(1 for row in isrcs if row[1] == level) for level in "tari"}
-    print(f"{len(isrcs)} ISRCs {levels}, {len(artists)} Spotify artists, {len(names)} artist names, {Path(out).stat().st_size / 1e6:.0f} MB")
+    total = sum(levels.values())
+    print(f"{total} ISRCs {levels}, {len(artists)} Spotify artists, {len(names)} artist names, {Path(out).stat().st_size / 1e6:.0f} MB")
+    if total < MIN_ISRCS:
+        sys.exit(f"Expected at least {MIN_ISRCS} ISRCs")
 
 
 if __name__ == "__main__":

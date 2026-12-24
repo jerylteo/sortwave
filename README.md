@@ -11,11 +11,17 @@ This is an early version. It can log in, read your library and show it by genre.
 You need Node 22 or newer, and Spotify Premium.
 
 1. Run `npm ci`.
-2. Put the genre file at `apps/web/public/genres.bin`. [tools/index-builder](tools/index-builder/README.md) explains how to build it. Without it everything works except the genres.
+2. Run `npm run genres` to download the genre file. It needs the [GitHub CLI](https://cli.github.com). You can also save `genres.bin` from the "Genre file" release to `apps/web/public`.
 3. Run `npm run dev` and open http://127.0.0.1:5173.
 4. Follow the steps on the page to connect your own Spotify app.
 
 `npm test` runs the tests and `npm run typecheck` checks the types. To host the site in a subfolder, set `BASE_PATH`, for example `BASE_PATH=/sortwave/ npm run build`.
+
+## Publish it
+
+The workflow "Build genre file" builds the genre file once a month and stores it as the release "Genre file". The workflow "Publish" puts the site on GitHub Pages after every change on `main` and after every new genre file. It only runs when the repository is public. In the repository settings, set the source of Pages to GitHub Actions, and run "Build genre file" once.
+
+GitHub stops scheduled workflows after 60 days without activity in a public repository. It sends an email, and one click turns them on again.
 
 ## Layout
 
