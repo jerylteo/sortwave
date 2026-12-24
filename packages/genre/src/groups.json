@@ -35,32 +35,24 @@
     { "name": "Hip hop", "color": "#4a63c4", "groups": {
       "Hip hop": ["hip hop", "ragga hip-hop", "krushclub"],
       "Trap and drill": ["trap", "drill", "cloud rap", "emo rap"],
-      "Lo-fi": ["lo-fi hip hop", "instrumental hip hop", "lo-fi"]
-    } },
-    { "name": "Soul", "color": "#e0605a", "groups": {
+      "Lo-fi": ["lo-fi hip hop", "instrumental hip hop", "lo-fi"],
       "R&B": ["r&b", "contemporary r&b", "alternative r&b", "new jack swing", "trap soul"],
-      "Soul and funk": ["soul", "funk", "gospel", "boogie"],
-      "Jazz": ["jazz", "swing", "big band", "acid jazz", "nu jazz", "jazz blues", "third stream"],
-      "Blues": ["blues"]
+      "Soul and funk": ["soul", "funk", "gospel", "boogie"]
     } },
-    { "name": "Rock", "color": "#c04ad0", "groups": {
+    { "name": "Rock", "color": "#ff66ff", "groups": {
       "Rock": ["rock", "rock and roll", "rockabilly", "electronic rock", "industrial rock", "glam", "rapcore"],
       "Indie and alternative": ["alternative rock", "indie rock", "shoegaze", "grunge", "post-rock", "britpop", "slowcore", "new wave", "post-punk"],
       "Punk and emo": ["punk", "emo", "post-hardcore", "hardcore punk", "pop punk", "ska punk", "garage punk", "emo pop", "digital hardcore"],
-      "Hard and progressive rock": ["hard rock", "progressive rock", "psychedelic rock", "glam rock", "art rock", "krautrock"]
-    } },
-    { "name": "Metal", "color": "#7f8fa6", "groups": {
+      "Hard and progressive rock": ["hard rock", "progressive rock", "psychedelic rock", "glam rock", "art rock", "krautrock"],
       "Metal": ["metal", "metalcore", "deathcore", "grindcore", "nu metal", "djent", "electronicore", "blackgaze", "deathgrind", "crossover thrash"]
     } },
-    { "name": "Folk", "color": "#4f9d5d", "groups": {
+    { "name": "Roots", "color": "#55cc77", "groups": {
+      "Jazz": ["jazz", "swing", "big band", "acid jazz", "nu jazz", "jazz blues", "third stream"],
+      "Blues": ["blues"],
       "Folk": ["folk", "singer-songwriter", "americana", "indie folk"],
-      "Country": ["country", "country pop", "bluegrass", "country folk", "country rap", "country and irish", "country soul"]
-    } },
-    { "name": "Classical", "color": "#b58a5a", "groups": {
+      "Country": ["country", "country pop", "bluegrass", "country folk", "country rap", "country and irish", "country soul"],
       "Classical": ["classical", "opera", "church music", "marching band", "contemporary classical", "orchestral"],
-      "Soundtrack": ["musical", "cinematic classical", "production music"]
-    } },
-    { "name": "World", "color": "#2fa38a", "groups": {
+      "Soundtrack": ["musical", "cinematic classical", "production music"],
       "Latin": ["latin", "latin pop", "reggaeton", "salsa", "merengue", "bachata", "cumbia", "samba", "bossa nova", "mpb", "forró", "regional mexicano", "funk brasileiro", "tango", "bolero", "frevo", "huayno", "flamenco", "son cubano", "axé", "pagode", "vallenato", "mambo", "latin ballad", "trova", "nueva trova", "rumba", "brega", "champeta", "chacarera", "música llanera"],
       "Reggae and Caribbean": ["reggae", "dancehall", "ska", "dub", "soca", "calypso", "zouk"],
       "African": ["afrobeats", "afrobeat", "highlife", "soukous", "mbalax", "amapiano", "gqom", "african blues", "kizomba", "desert blues", "griot", "maloya"],
