@@ -1,0 +1,73 @@
+import { useMemo, useRef } from 'react';
+import { OTHER } from '@sortwave/genre';
+import { GenreRecord } from './charts/GenreRecord.tsx';
+import { FamilyLegend, MixedPlaylists } from './charts/MixedPlaylists.tsx';
+import { Sources } from './charts/Sources.tsx';
+import { Towers } from './charts/Towers.tsx';
+import { Years } from './charts/Years.tsx';
+import type { PageProps } from './Dashboard.tsx';
+import { FilterBar } from './FilterBar.tsx';
+import { number, songCount } from './format.ts';
+import { countBy, filterSongs, NO_GROUP, type Filters, type GenrePick, type Song } from './library.ts';
+
+export function MixPage({ songs, playlists, filters, onChange, moving, notices }: PageProps) {
+  const text = useRef<HTMLDivElement>(null);
+  /** Each chart leaves out its own filter and follows the others. */
+  const { shown, forGenres, forSources, forYears, forPlaylists } = useMemo(() => ({
+    shown: filterSongs(songs, filters),
+    forGenres: filterSongs(songs, filters, 'genre'),
+    forSources: filterSongs(songs, filters, 'source'),
+    forYears: filterSongs(songs, filters, 'years'),
+    forPlaylists: filterSongs(songs, filters, 'place', 'genre'),
+  }), [songs, filters]);
+  const known = forGenres.filter(s => s.group).length;
+  const { genre, source } = filters;
+  const pickGenre = (pick: GenrePick) => onChange({ genre: genre?.kind === pick.kind && genre.id === pick.id ? null : pick });
+
+  function openLibrary(next: Partial<Filters>) {
+    onChange(next);
+    location.hash = 'library';
+  }
+
+  return <>
+    <section className="hero">
+      <div className="wrap"><div className="hero-text" ref={text}>
+        <h1>{headline(forGenres, filters, playlists.find(p => p.id === filters.place)?.name)}</h1>
+        <p>{number(known)} of {songCount(forGenres.length)} have a genre to sort by. {known < forGenres.length &&
+          <button className="link" onClick={() => openLibrary({ genre: { kind: 'group', id: NO_GROUP } })}>Sort out the other {number(forGenres.length - known)}</button>}</p>
+        {notices}
+      </div></div>
+      <Towers songs={forGenres} picked={genre} onPick={pickGenre} text={text} />
+    </section>
+    <FilterBar filters={filters} count={shown.length} playlists={playlists} onChange={onChange} />
+    <div className="wrap grid">
+      <section className="panel wide">
+        <header><h2>Every genre on one record</h2><p className="dim">Families in the middle, exact genres at the edge. Pick a slice to filter, or drag the record to spin it.</p></header>
+        <GenreRecord songs={forGenres} picked={genre} moving={moving} onPick={pickGenre} />
+      </section>
+      <section className="panel narrow-panel">
+        <header><h2>How sure is each genre?</h2><p className="dim">Striped bars are guesses. Check those before you build a playlist on them.</p></header>
+        <Sources songs={forSources} picked={source} onPick={s => onChange({ source: s === source ? '' : s })} />
+        <button className="btn alt" onClick={() => openLibrary({ source: 'guess' })}>Check the guesses</button>
+      </section>
+      <section className="panel full">
+        <header><h2>When your songs came out</h2><p className="dim">The release year of the album on Spotify. Drag across the years to filter everything on the page.</p></header>
+        <FamilyLegend />
+        <Years songs={forYears} all={songs} picked={filters.years} onPick={years => onChange({ years })} />
+      </section>
+      <section className="panel full">
+        <header><h2>Which playlists are mixed up?</h2><p className="dim">Most mixed first. The percentage is the biggest family's share of the songs that have a genre. Open a playlist to see its songs.</p></header>
+        <MixedPlaylists playlists={playlists} songs={forPlaylists} picked={genre} onOpen={place => openLibrary({ place })} />
+      </section>
+    </div>
+  </>;
+}
+
+export function headline(songs: Song[], filters: Filters, playlist?: string): string {
+  const groups = countBy(songs, s => s.group === OTHER ? null : s.group);
+  const best = groups.filter(g => g.count === groups[0]!.count).map(g => g.id);
+  if (!best.length) return 'No genres in this selection';
+  const place = filters.source || filters.years || filters.text ? 'in this selection' : playlist ? `in ${playlist}` : filters.place ? 'in your liked songs' : 'in your library';
+  if (best.length === 1) return `${best[0]} is the biggest genre ${place}`;
+  return best.length === 2 ? `${best.join(' and ')} tie for biggest genre ${place}` : `${best.length} genres tie for biggest ${place}`;
+}

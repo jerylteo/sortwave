@@ -1,4 +1,4 @@
-import { familyOf, groupOf, mainGenre, type Level } from '@sortwave/genre';
+import { families, familyOf, groupOf, mainGenre, type Level } from '@sortwave/genre';
 import type { SpotifyTrack } from '@sortwave/spotify';
 import type { GenreRow, Liked, Override, PlaylistItem } from './db.ts';
 import { overrideKey } from './db.ts';
@@ -49,24 +49,74 @@ export function buildSongs(tracks: SpotifyTrack[], liked: Liked[], items: Playli
 }
 
 export const NO_GROUP = 'Not sorted';
-export interface Filters { place: string; source: string; group: string; text: string }
-export const NO_FILTERS: Filters = { place: '', source: '', group: '', text: '' };
+export interface GenrePick { kind: 'family' | 'group' | 'genre'; id: string }
+export interface Filters {
+  place: string;
+  source: string;
+  genre: GenrePick | null;
+  /** First and last release year. */
+  years: [number, number] | null;
+  text: string;
+}
+export const NO_FILTERS: Filters = { place: '', source: '', genre: null, years: null, text: '' };
 
-/** Pass skip to leave one filter out, so that a chart does not filter itself. */
-export function filterSongs(songs: Song[], f: Filters, skip?: keyof Filters): Song[] {
-  const text = f.text.trim().toLowerCase();
-  return songs.filter(s =>
-    (skip === 'place' || !f.place || (f.place === 'liked' ? s.liked : s.playlistIds.includes(f.place)))
-    && (skip === 'source' || !f.source || (f.source === 'guess' ? isGuess(s.source) : s.source === f.source))
-    && (skip === 'group' || !f.group || (s.group ?? NO_GROUP) === f.group)
-    && (skip === 'text' || !text || [s.track.name, s.genre ?? '', ...s.track.artists.map(a => a.name)].some(v => v.toLowerCase().includes(text))));
+const groupName = (song: Song) => song.group ?? NO_GROUP;
+/** Stands for songs without a family in the charts. */
+export const REST = 'Everything else';
+/** Null for songs without a group, and for genres outside every family. */
+export const familyName = (song: Song) => (song.group && familyOf(song.group)?.name) || null;
+
+function matchesGenre(song: Song, pick: GenrePick): boolean {
+  if (pick.kind === 'family') return familyName(song) === pick.id;
+  return pick.kind === 'group' ? groupName(song) === pick.id : song.genre === pick.id;
 }
 
-export function countGroups(songs: Song[]): { group: string; count: number }[] {
+/** Pass skip to leave one filter out, so that a chart does not filter itself. */
+export function filterSongs(songs: Song[], f: Filters, ...skip: (keyof Filters)[]): Song[] {
+  const text = f.text.trim().toLowerCase();
+  const off = (key: keyof Filters) => skip.includes(key) || !f[key];
+  return songs.filter(s =>
+    (off('place') || (f.place === 'liked' ? s.liked : s.playlistIds.includes(f.place)))
+    && (off('source') || (f.source === 'guess' ? isGuess(s.source) : s.source === f.source))
+    && (off('genre') || matchesGenre(s, f.genre!))
+    && (off('years') || (s.track.releaseYear !== null && s.track.releaseYear >= f.years![0] && s.track.releaseYear <= f.years![1]))
+    && (off('text') || [s.track.name, s.genre ?? '', ...s.track.artists.map(a => a.name)].some(v => v.toLowerCase().includes(text))));
+}
+
+/** Biggest first. Songs for which key gives null are left out. */
+export function countBy(songs: Song[], key: (song: Song) => string | null): { id: string; count: number }[] {
   const counts = new Map<string, number>();
-  for (const s of songs) counts.set(s.group ?? NO_GROUP, (counts.get(s.group ?? NO_GROUP) ?? 0) + 1);
-  return [...counts].map(([group, count]) => ({ group, count }))
-    .sort((a, b) => Number(a.group === NO_GROUP) - Number(b.group === NO_GROUP) || b.count - a.count);
+  for (const song of songs) {
+    const id = key(song);
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return [...counts].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
+}
+
+export interface Mix { songs: number; known: number; top: string; share: number }
+
+/** How mixed a playlist is: the biggest family's share of the songs that have a genre. Null when none has one. */
+export function mixOf(songs: Song[]): Mix | null {
+  const known = songs.filter(s => s.group).length;
+  const [top] = countBy(songs, familyName);
+  return top ? { songs: songs.length, known, top: top.id, share: top.count / known } : null;
 }
 
 export const groupColor = (group: string | null) => (group && familyOf(group)?.color) || 'var(--none)';
+export const familyColor = (family: string | null) => families.find(f => f.name === family)?.color ?? 'var(--none)';
+export function pickFamily(pick: GenrePick): string | null {
+  if (pick.kind === 'family') return pick.id;
+  const group = pick.kind === 'group' ? pick.id : groupOf(pick.id);
+  return (group && familyOf(group)?.name) || null;
+}
+/** The text colour that reads best on a family colour. */
+export const inkOn = (family: string | null) => family === 'Pop' || family === 'Hip hop' ? '#ffffff' : '#12062b';
+
+/** Whether a mark fades because another genre is picked. */
+export function isFaded(pick: GenrePick | null, mark: { family: string | null; group?: string; genre?: string }): boolean {
+  if (!pick) return false;
+  if (pick.kind === 'family') return mark.family !== pick.id;
+  const group = pick.kind === 'group' ? pick.id : groupOf(pick.id) ?? NO_GROUP;
+  if (!mark.group) return (familyOf(group)?.name ?? null) !== mark.family;
+  return mark.group !== group || (pick.kind === 'genre' && !!mark.genre && mark.genre !== pick.id);
+}

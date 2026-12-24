@@ -4,7 +4,7 @@ import type { Found } from '@sortwave/genre';
 import { SpotifyError, type SpotifyClient } from '@sortwave/spotify';
 import { db, getSetting, logOut, saveSettings, wipeIfUnused } from './db.ts';
 import { lookUpGenres } from './genres.ts';
-import { buildSongs, countGroups, filterSongs, NO_FILTERS } from './library.ts';
+import { buildSongs, filterSongs, NO_FILTERS } from './library.ts';
 import { syncLibrary } from './sync.ts';
 
 const DAY = 86_400_000;
@@ -152,10 +152,9 @@ test('own corrections win, and filters combine', async () => {
   await db.overrides.put({ key: 'GBAAA1100003', genre: 'liquid funk' });
   const songs = buildSongs(await db.tracks.toArray(), await db.liked.toArray(), await db.playlistItems.toArray(), await db.genres.toArray(), await db.overrides.toArray());
   expect(songs.map(s => [s.track.id, s.group, s.source])).toEqual([['1', 'House', 'album'], ['2', null, 'track'], ['3', 'Drum and bass', 'you'], ['9', null, 'waiting']]);
-  expect(countGroups(songs).at(-1)).toEqual({ group: 'Not sorted', count: 2 });
   const ids = (f: object) => filterSongs(songs, { ...NO_FILTERS, ...f }).map(s => s.track.id);
   expect(ids({ place: 'p' })).toEqual(['1', '9']);
   expect(ids({ place: 'liked', source: 'guess' })).toEqual(['1']);
   expect(ids({ text: 'artist 3' })).toEqual(['3']);
-  expect(ids({ group: 'Not sorted', place: 'liked' })).toEqual(['2']);
+  expect(ids({ genre: { kind: 'group', id: 'Not sorted' }, place: 'liked' })).toEqual(['2']);
 });
