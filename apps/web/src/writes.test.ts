@@ -4,6 +4,7 @@ import type { SpotifyClient } from '@sortwave/spotify';
 import { describe, logActivity, setSkipped } from './activity.ts';
 import { fileSongs, undoFiling, type Filed } from './filing.ts';
 import { isSure, newLikes, suggester } from './inbox.ts';
+import { exportCorrections, importCorrections, undoImport } from './corrections.ts';
 import { remove, rename, undoRemove } from './changes.ts';
 import { db, removeOldData, saveSettings } from './db.ts';
 import type { GenrePick, Song, Source } from './library.ts';
@@ -231,4 +232,24 @@ test('the activity log keeps the last 200 changes', async () => {
   for (let i = 0; i < 203; i++) await logActivity('remove', { id: 'p', name: `P${i}` });
   const names = (await db.activity.orderBy('id').toArray()).map(a => a.playlistName);
   expect([names.length, names[0], names.at(-1)]).toEqual([200, 'P3', 'P202']);
+});
+
+test('corrections move to another browser and back', async () => {
+  const mine = [{ key: 'GBAAA1100001', genre: 'house' }, { key: 'GBAAA1100002', genre: 'k-pop' }];
+  await db.overrides.clear();
+  await db.overrides.bulkPut(mine);
+  const file = await exportCorrections();
+  expect(await importCorrections(file)).toMatchObject({ added: 0, replaced: 0, skipped: 0 });
+
+  const here = [{ key: 'GBAAA1100001', genre: 'techno' }, { key: 'GBAAA1100009', genre: 'trance' }];
+  await db.overrides.clear();
+  await db.overrides.bulkPut(here);
+  const extra = JSON.stringify({ ...JSON.parse(file), corrections: [...mine, { key: 'GBAAA1100003', genre: 'not a genre' }, null] });
+  const imported = await importCorrections(extra);
+  expect(imported).toMatchObject({ added: 1, replaced: 1, skipped: 2 });
+  expect(await db.overrides.toArray()).toEqual([...mine, here[1]]);
+  await undoImport(imported);
+  expect(await db.overrides.toArray()).toEqual(here);
+
+  for (const bad of ['', 'null', '[]', '{"corrections":[]}']) await expect(importCorrections(bad)).rejects.toThrow('not a file with Sortwave corrections');
 });

@@ -142,6 +142,11 @@ h3 { margin: 0; font: 700 18px/1.25 var(--display); }
 .playlist-list .strip { height: 10px; }
 .bar.start { justify-content: flex-start; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
+.help summary { cursor: pointer; font-weight: 600; }
+.help ul { padding-left: 22px; display: grid; gap: 12px; }
+.corrections { gap: 12px; }
+.hidden-input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; }
+.btn:has(:focus-visible) { outline: 3px solid var(--ice); outline-offset: 2px; }
 .check input { width: 20px; min-height: 20px; flex: none; accent-color: var(--ice); }
 
 .playlist-detail { display: grid; gap: 12px; min-width: 0; container-type: inline-size; }

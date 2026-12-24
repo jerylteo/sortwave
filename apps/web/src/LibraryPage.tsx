@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { CorrectionsBar } from './CorrectionsBar.tsx';
 import type { PageProps } from './Dashboard.tsx';
 import { FilterBar } from './FilterBar.tsx';
 import { number } from './format.ts';
@@ -16,7 +17,7 @@ export function LibraryPage({ songs, playlists, filters, onChange, notices, writ
 
   return <>
     <section className="short-hero"><div className="wrap"><div className="hero-text">
-      <h1>Library</h1><p>Confirm a guess or change a genre. Your changes stay in this browser. The songs you added last come first.</p>{notices}
+      <h1>Library</h1><p>Confirm a guess or change a genre. Your changes stay in this browser. Export them to keep a copy or to use them in another browser.</p><CorrectionsBar />{notices}
     </div></div><div id="horizon" /></section>
     <FilterBar filters={filters} songs={found} forGenres={forGenres} forCountries={forCountries} writes={writes} playlists={playlists} onChange={onChange} />
     <div className="wrap grid"><section className="panel full" aria-label="Songs">
