@@ -1,4 +1,4 @@
-import { resolveHit, wantedFor, type Found, type Lookup } from '@sortwave/genre';
+import { resolveCountries, resolveHit, wantedFor, type Found, type Lookup } from '@sortwave/genre';
 import { db, getSetting, saveSettings } from './db.ts';
 import type { GenreAnswer, GenreRequest } from './genre.worker.ts';
 
@@ -24,8 +24,10 @@ export async function lookUpGenres(find: FindGenres = findInFile): Promise<void>
   const [tracks, done, version] = await Promise.all([db.tracks.toArray(), db.genres.toCollection().primaryKeys(), getSetting('genreFileVersion')]);
   const known = new Set(done);
   let todo = tracks.filter(t => !known.has(t.id));
-  if (!todo.length) return;
-  let answer = await find(todo, version ?? null);
+  if (!tracks.length) return;
+  // Without new songs this only checks for a new file. The stored answers still work when that fails.
+  let answer = await (todo.length ? find(todo, version ?? null) : find([], version ?? null).catch(() => null));
+  if (!answer) return;
   if ('changed' in answer) {
     todo = tracks;
     answer = await find(todo, null);
@@ -34,7 +36,7 @@ export async function lookUpGenres(find: FindGenres = findInFile): Promise<void>
   const { found } = answer;
   await db.genres.bulkPut(todo.map(t => {
     const hit = resolveHit(t, found);
-    return { trackId: t.id, level: hit?.level ?? null, genres: hit?.genres ?? [] };
+    return { trackId: t.id, level: hit?.level ?? null, genres: hit?.genres ?? [], countries: resolveCountries(t, found) };
   }));
   await saveSettings({ genreFileVersion: answer.version });
 }

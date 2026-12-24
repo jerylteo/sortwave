@@ -14,9 +14,10 @@ import { countBy, filterSongs, NO_GROUP, type Filters, type GenrePick, type Song
 export function MixPage({ songs, playlists, filters, onChange, moving, notices, writes }: PageProps) {
   const text = useRef<HTMLDivElement>(null);
   /** Each chart leaves out its own filter and follows the others. */
-  const { shown, forGenres, forSources, forYears, forPlaylists } = useMemo(() => ({
+  const { shown, forGenres, forCountries, forSources, forYears, forPlaylists } = useMemo(() => ({
     shown: filterSongs(songs, filters),
     forGenres: filterSongs(songs, filters, 'genre'),
+    forCountries: filterSongs(songs, filters, 'country'),
     forSources: filterSongs(songs, filters, 'source'),
     forYears: filterSongs(songs, filters, 'years'),
     forPlaylists: filterSongs(songs, filters, 'place', 'genre'),
@@ -40,7 +41,7 @@ export function MixPage({ songs, playlists, filters, onChange, moving, notices, 
       </div></div>
       <Towers songs={forGenres} picked={genre} onPick={pickGenre} text={text} />
     </section>
-    <FilterBar filters={filters} songs={shown} forGenres={forGenres} writes={writes} playlists={playlists} onChange={onChange} />
+    <FilterBar filters={filters} songs={shown} forGenres={forGenres} forCountries={forCountries} writes={writes} playlists={playlists} onChange={onChange} />
     <div className="wrap grid">
       <section className="panel wide">
         <header><h2>Every genre on one record</h2><p className="dim">Families in the middle, exact genres at the edge. Pick a genre in the list to see its subgenres. Drag the record to spin it.</p></header>
@@ -68,7 +69,7 @@ export function headline(songs: Song[], filters: Filters, playlist?: string): st
   const groups = countBy(songs, s => s.group === OTHER ? null : s.group);
   const best = groups.filter(g => g.count === groups[0]!.count).map(g => g.id);
   if (!best.length) return 'No genres in this selection';
-  const place = filters.source || filters.years || filters.text ? 'in this selection' : playlist ? `in ${playlist}` : filters.place ? 'in your liked songs' : 'in your library';
+  const place = filters.source || filters.country || filters.years || filters.text ? 'in this selection' : playlist ? `in ${playlist}` : filters.place ? 'in your liked songs' : 'in your library';
   if (best.length === 1) return `${best[0]} is the biggest genre ${place}`;
   return best.length === 2 ? `${best.join(' and ')} tie for biggest genre ${place}` : `${best.length} genres tie for biggest ${place}`;
 }

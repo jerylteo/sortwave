@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { genreLabel } from '@sortwave/genre';
-import { dateLabel } from './format.ts';
+import { countryLabel, dateLabel } from './format.ts';
 import { GenreDialog, setGenre } from './GenreDialog.tsx';
 import { addedAt, groupColor, isGuess, SOURCE_LABELS, type Song } from './library.ts';
 
@@ -30,7 +30,7 @@ function SongRow({ song, playlist, added, onEdit, children }: { song: Song; play
   const { track, genre, group, source } = song;
   return <tr>
     <th scope="row"><a href={`https://open.spotify.com/track/${track.id}`} target="_blank" rel="noreferrer">{track.name}</a>
-      <span className="small dim">{track.artists.map(a => a.name).join(', ')}</span></th>
+      <span className="small dim">{track.artists.map(a => a.name).join(', ')}{song.countries.length > 0 && ` · ${song.countries.map(countryLabel).join(', ')}`}</span></th>
     <td>{genre ? <><i className="swatch" style={{ '--c': groupColor(group) } as CSSProperties} />{genreLabel(genre)}<span className="small dim">{group ?? 'Too broad to sort by'}</span></> : <span className="dim">None</span>}</td>
     <td className={isGuess(source) ? 'warn' : 'dim'}>{SOURCE_LABELS[source]}</td>
     {!playlist && <><td className="count year">{track.releaseYear}</td><td className="dim added">{dateLabel(added)}</td></>}

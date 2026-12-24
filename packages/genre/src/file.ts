@@ -3,7 +3,9 @@
 export type Level = 'track' | 'album' | 'artist' | 'inferred' | 'name';
 export interface Hit { level: Level; genres: string[] }
 export interface Wanted { isrcs: Set<string>; artistIds: Set<string>; names: Set<string> }
-export interface Found { byIsrc: Map<string, Hit>; byArtistId: Map<string, Hit>; byName: Map<string, Hit> }
+export interface Found { byIsrc: Map<string, Hit>; byArtistId: Map<string, Hit>; byName: Map<string, Hit>; countries: Countries }
+/** 2-letter country codes, by ISRC and by Spotify artist ID. */
+export interface Countries { byIsrc: Map<string, string[]>; byArtistId: Map<string, string[]> }
 
 const LEVELS: Record<string, Level> = { t: 'track', a: 'album', r: 'artist', i: 'inferred' };
 const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -30,7 +32,7 @@ async function* readLines(file: Blob): AsyncGenerator<string[]> {
 }
 
 export async function findGenres(file: Blob, wanted: Wanted): Promise<Found> {
-  const found: Found = { byIsrc: new Map(), byArtistId: new Map(), byName: new Map() };
+  const found: Found = { byIsrc: new Map(), byArtistId: new Map(), byName: new Map(), countries: { byIsrc: new Map(), byArtistId: new Map() } };
   let genres: string[] | null = null;
   const decode = (code: string): Hit => {
     const names: string[] = [];
@@ -51,6 +53,12 @@ export async function findGenres(file: Blob, wanted: Wanted): Promise<Found> {
         const tab = line.indexOf('\t');
         const key = line.slice(1, tab);
         if (wanted.names.has(key)) found.byName.set(key, decode(line.slice(tab + 1)));
+      } else if (line[0] === 'P') {
+        const key = line.slice(1, 23);
+        if (wanted.artistIds.has(key)) found.countries.byArtistId.set(key, [line.slice(23)]);
+      } else if (line[0] === 'C') {
+        const key = line.slice(1, 13);
+        if (wanted.isrcs.has(key)) found.countries.byIsrc.set(key, line.slice(13).match(/../g)!);
       }
     }
   }

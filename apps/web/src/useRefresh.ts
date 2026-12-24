@@ -16,7 +16,7 @@ export function useRefresh(): Refresh {
       report('Connecting to Spotify');
       const errors: unknown[] = [];
       await syncLibrary(spotify, report).catch(e => errors.push(e));
-      report('Looking up genres. The first time downloads 24 MB.');
+      report('Looking up genres. The first time downloads 32 MB.');
       await lookUpGenres().catch(e => errors.push(e));
       setState({
         busy: false, message: '', loginNeeded: errors.some(e => e instanceof LoginNeededError),

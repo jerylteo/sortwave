@@ -95,7 +95,7 @@ test('forgets playlists that were not created within a week', async () => {
 });
 
 const song = (id: string, group: string | null, source: Source = 'track'): Song => ({
-  track: { id, uri: '', name: id, isrc: null, artists: [], album: '', releaseYear: null }, liked: false, likedAt: null, playlistIds: [], addedTo: new Map(), genre: group?.toLowerCase() ?? null, group, source,
+  track: { id, uri: '', name: id, isrc: null, artists: [], album: '', releaseYear: null }, liked: false, likedAt: null, countries: [], playlistIds: [], addedTo: new Map(), genre: group?.toLowerCase() ?? null, group, source,
 });
 const songs = [
   ...ids(4).map(id => song(id, 'House')), ...ids(2, 10).map(id => song(id, 'Techno')), song('weak', 'House', 'inferred'), song('none', null, 'none'),

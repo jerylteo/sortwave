@@ -27,6 +27,13 @@ export function resolveHit(track: Lookup, found: Found): Hit | null {
   return null;
 }
 
+/** Where the artists of a song are from. Empty when MusicBrainz does not say. */
+export function resolveCountries(track: Lookup, { countries }: Found): string[] {
+  const fromArtists = track.artists.flatMap(a => (a.id && countries.byArtistId.get(a.id)) || []);
+  const fromSong = (track.isrc && countries.byIsrc.get(track.isrc)) || [];
+  return [...new Set([...fromArtists, ...fromSong])];
+}
+
 /** The one genre to show and sort by. Prefers a genre in a group over a vague one. */
 export function mainGenre(genres: string[]): string | null {
   const rank = (genre: string) => {

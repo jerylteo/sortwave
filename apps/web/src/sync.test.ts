@@ -4,7 +4,7 @@ import type { Found } from '@sortwave/genre';
 import { SpotifyError, type SpotifyClient } from '@sortwave/spotify';
 import { db, getSetting, logOut, saveSettings, removeOldData } from './db.ts';
 import { lookUpGenres } from './genres.ts';
-import { buildSongs, filterSongs, NO_FILTERS } from './library.ts';
+import { buildSongs, filterSongs, NO_COUNTRY, NO_FILTERS } from './library.ts';
 import { syncLibrary } from './sync.ts';
 
 const DAY = 86_400_000;
@@ -130,7 +130,7 @@ test('logging out or a month away removes Spotify data but keeps corrections', a
 test('looks up new songs once, and all songs when the genre file changes', async () => {
   const asked: number[] = [];
   let version = 'v1';
-  const found: Found = { byIsrc: new Map([['GBAAA1100001', { level: 'album', genres: ['house'] }]]), byArtistId: new Map(), byName: new Map() };
+  const found: Found = { byIsrc: new Map([['GBAAA1100001', { level: 'album', genres: ['house'] }]]), byArtistId: new Map(), byName: new Map(), countries: { byIsrc: new Map([['GBAAA1100001', ['KR']]]), byArtistId: new Map() } };
   const find = async (tracks: unknown[], old: string | null) => {
     asked.push(tracks.length);
     return old && old !== version ? { changed: version } : { found, version };
@@ -142,8 +142,15 @@ test('looks up new songs once, and all songs when the genre file changes', async
   fake.liked.unshift(song('4', 4));
   await sync(NOW + 1000);
   await lookUpGenres(find);
-  expect(asked).toEqual([4, 1, 5]);
+  expect(asked).toEqual([4, 0, 1, 5]);
   expect(await getSetting('genreFileVersion')).toBe('v2');
+  version = 'v3';
+  await lookUpGenres(find); // a new file alone is enough
+  expect(asked).toEqual([4, 0, 1, 5, 0, 5]);
+  expect(await getSetting('genreFileVersion')).toBe('v3');
+  const songs = buildSongs(await db.tracks.toArray(), [], [], await db.genres.toArray(), []);
+  const from = (country: string) => filterSongs(songs, { ...NO_FILTERS, country }).map(s => s.track.id);
+  expect([from('KR'), from('US'), from(NO_COUNTRY)]).toEqual([['1'], [], ['2', '3', '4', '9']]);
 });
 
 test('own corrections win, and filters combine', async () => {
