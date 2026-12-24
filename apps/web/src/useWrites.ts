@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { canWrite, LoginNeededError } from '@sortwave/spotify';
 import { remove, rename, undoRemove, type Removed } from './changes.ts';
 import { db, type Playlist, type Settings } from './db.ts';
+import { fileSongs, undoFiling, type Filed } from './filing.ts';
 import { goToLogin, spotify } from './spotify.ts';
 import { planPlaylists, runWrites, type NewPlaylist } from './writes.ts';
 
@@ -15,8 +16,10 @@ interface State {
   created: Playlist[];
   /** The playlist removed just now, which undo brings back. */
   removed: Removed | null;
+  /** Songs added to playlists just now, which undo takes out. */
+  filed: Filed[];
 }
-const IDLE: State = { busy: false, message: '', error: '', loginNeeded: false, created: [], removed: null };
+const IDLE: State = { busy: false, message: '', error: '', loginNeeded: false, created: [], removed: null, filed: [] };
 
 export interface Writes extends State {
   /** Playlists still to be created, also from an earlier visit. */
@@ -29,6 +32,7 @@ export interface Writes extends State {
   discard: () => Promise<void>;
   rename: (playlist: Playlist, name: string) => Promise<void>;
   remove: (playlist: Playlist) => Promise<void>;
+  file: (songs: Filed[]) => Promise<void>;
   undo: () => Promise<void>;
   dismiss: () => void;
 }
@@ -39,10 +43,10 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
   const allowed = canWrite(scope);
   const allow = () => goToLogin(clientId!, { write: true });
 
-  /** Runs one change at a time. Work returns what to show after it. */
-  async function change(work: (report: (message: string) => void) => Promise<Partial<State>>, removed: Removed | null = null) {
+  /** Runs one change at a time. Work returns what to show after it. Keep is shown when it fails. */
+  async function change(work: (report: (message: string) => void) => Promise<Partial<State>>, keep: Partial<State> = {}) {
     await navigator.locks.request('sortwave-write', { ifAvailable: true }, async lock => {
-      if (!lock) return setState({ ...IDLE, removed, error: 'Another Sortwave tab is changing playlists. Try again when it is done.' });
+      if (!lock) return setState({ ...IDLE, ...keep, error: 'Another Sortwave tab is changing playlists. Try again when it is done.' });
       const report = (message: string) => setState({ ...IDLE, busy: true, message });
       report('Waiting for the refresh to finish');
       try {
@@ -51,7 +55,7 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
         setState({ ...IDLE, ...result });
       } catch (e) {
         const error = e instanceof TypeError ? 'The connection to Spotify was lost.' : e instanceof Error ? e.message : String(e);
-        setState({ ...IDLE, removed, error, loginNeeded: e instanceof LoginNeededError });
+        setState({ ...IDLE, ...keep, error, loginNeeded: e instanceof LoginNeededError });
       }
     });
   }
@@ -81,11 +85,29 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
       report(`Removing ${playlist.name}`);
       return { removed: await remove(spotify, playlist) };
     }),
+    async file(songs) {
+      if (!allowed) return allow();
+      const filed: Filed[] = [];
+      await change(async report => {
+        for (const { playlist, trackIds } of songs) {
+          report(`Adding songs to ${playlist.name}`);
+          await fileSongs(spotify, playlist, trackIds, done => filed.push(done));
+        }
+        return { filed };
+      }, { filed });
+    },
     undo: () => change(async report => {
-      report(`Bringing back ${state.removed!.playlist.name}`);
-      await undoRemove(spotify, state.removed!);
+      const { removed, filed } = state;
+      if (removed) {
+        report(`Bringing back ${removed.playlist.name}`);
+        await undoRemove(spotify, removed);
+      }
+      for (const part of filed) {
+        report(`Taking songs out of ${part.playlist.name}`);
+        await undoFiling(spotify, part);
+      }
       return {};
-    }, state.removed),
+    }, { removed: state.removed, filed: state.filed }),
     dismiss: () => setState(IDLE),
   };
 }

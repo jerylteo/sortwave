@@ -14,6 +14,24 @@ export interface PlaylistItem { playlistId: string; position: number; trackId: s
 export interface GenreRow { trackId: string; level: Level | null; genres: string[] }
 export interface Override { key: string; genre: string }
 
+/** One change that Sortwave made in Spotify. */
+export interface Activity {
+  id: number;
+  at: number;
+  kind: 'create' | 'add' | 'takeOut' | 'rename' | 'remove' | 'restore';
+  playlistId: string;
+  playlistName: string;
+  /** Only for a rename. */
+  oldName: string;
+  songs: { id: string; name: string; artists: string }[];
+  count: number;
+}
+
+/** A new like that the user does not want to file. */
+export interface Skipped { trackId: string }
+/** The playlist the user last chose for a genre group in the inbox. */
+export interface Destination { group: string; playlistId: string }
+
 /** A playlist that is being created. Saved before each step, so that it can go on after a closed tab. */
 export interface WriteJob {
   id: string;
@@ -35,6 +53,8 @@ export interface Settings {
   likedTotal: number;
   likedFullReadAt: number;
   syncedAt: number;
+  /** Songs liked after this time show up in the inbox. */
+  inboxSince: number;
   lastOpenedAt: number;
   genreFileVersion: string;
   playlistsMissing: boolean;
@@ -48,6 +68,9 @@ export const db = new Dexie('sortwave') as Dexie & {
   genres: EntityTable<GenreRow, 'trackId'>;
   overrides: EntityTable<Override, 'key'>;
   writeJobs: EntityTable<WriteJob, 'id'>;
+  activity: EntityTable<Activity, 'id'>;
+  skipped: EntityTable<Skipped, 'trackId'>;
+  destinations: EntityTable<Destination, 'group'>;
   settings: Table<{ key: string; value: unknown }, string>;
 };
 db.version(1).stores({
@@ -60,6 +83,8 @@ db.version(1).stores({
   settings: 'key',
 });
 db.version(2).stores({ writeJobs: 'id, createdAt' });
+db.version(3).stores({ skipped: 'trackId', destinations: 'group' });
+db.version(4).stores({ activity: '++id' });
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K] | undefined> {
   return (await db.settings.get(key))?.value as Settings[K] | undefined;
@@ -74,7 +99,7 @@ export const overrideKey = (track: SpotifyTrack) => track.isrc ?? track.id;
 
 /** Removes everything that came from Spotify. Keeps the client ID and the user's own genre corrections. */
 export async function wipeLibrary(): Promise<void> {
-  const spotifyTables = [db.tracks, db.liked, db.playlists, db.playlistItems, db.genres, db.writeJobs];
+  const spotifyTables = [db.tracks, db.liked, db.playlists, db.playlistItems, db.genres, db.writeJobs, db.skipped, db.destinations, db.activity];
   await db.transaction('rw', [...spotifyTables, db.settings], async () => {
     for (const table of spotifyTables) await table.clear();
     await db.settings.where('key').noneOf(['clientId', 'refreshToken', 'scope', 'loggedInAt', 'lastOpenedAt']).delete();

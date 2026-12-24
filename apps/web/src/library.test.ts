@@ -1,27 +1,30 @@
 import { expect, test } from 'vitest';
-import { filterSongs, isFaded, mixOf, NO_FILTERS, type Filters, type Song } from './library.ts';
+import { allGenres, groupOf } from '@sortwave/genre';
+import { addedAt, filterSongs, isFaded, mixOf, newestFirst, NO_FILTERS, type Filters, type GenrePick, type Song } from './library.ts';
+import { branchesOf, exactly, levelOf, pathTo, pickLabel } from './genreTree.ts';
 import { headline } from './MixPage.tsx';
 
 const song = (group: string | null, genre: string | null, more: { source?: Song['source']; year?: number | null } = {}): Song => ({
   track: { id: genre ?? 'none', uri: '', name: 'Song', isrc: null, artists: [], album: '', releaseYear: more.year === undefined ? 2020 : more.year },
-  liked: false, playlistIds: [], genre, group, source: more.source ?? 'track',
+  liked: false, likedAt: null, playlistIds: [], addedTo: new Map(), genre, group, source: more.source ?? 'track',
 });
 const songs = [
-  song('House', 'deep house'), song('House', 'house', { year: 1995, source: 'album' }), song('Techno', 'techno', { year: null }),
+  song('House', 'deep house'), song('House', 'house', { year: 1995, source: 'album' }), song('Disco', 'nu disco', { year: null }),
   song('Dubstep', 'dubstep'), song(null, 'electronic'), song(null, null, { source: 'none' }),
 ];
 const genres = (f: Partial<Filters>, ...skip: (keyof Filters)[]) => filterSongs(songs, { ...NO_FILTERS, ...f }, ...skip).map(s => s.genre);
 
 test('filters by family, group and exact genre', () => {
-  expect(genres({ genre: { kind: 'family', id: 'House' } })).toEqual(['deep house', 'house', 'techno']);
+  expect(genres({ genre: { kind: 'family', id: 'House' } })).toEqual(['deep house', 'house', 'nu disco']);
   expect(genres({ genre: { kind: 'group', id: 'House' } })).toEqual(['deep house', 'house']);
-  expect(genres({ genre: { kind: 'genre', id: 'house' } })).toEqual(['house']);
+  expect(genres({ genre: { kind: 'genre', id: 'house' } })).toEqual(['deep house', 'house']);
+  expect(genres({ genre: { kind: 'exact', id: 'house' } })).toEqual(['house']);
 });
 
 test('filters by release year, and a chart can leave its own filter out', () => {
   expect(genres({ years: [0, 1999] })).toEqual(['house']);
   expect(genres({ years: [0, 1999], source: 'track' }, 'source')).toEqual(['house']);
-  expect(genres({ years: [0, 1999], source: 'track' }, 'years')).toEqual(['deep house', 'techno', 'dubstep', 'electronic']);
+  expect(genres({ years: [0, 1999], source: 'track' }, 'years')).toEqual(['deep house', 'nu disco', 'dubstep', 'electronic']);
 });
 
 test('measures how mixed a playlist is without the unknown songs', () => {
@@ -30,16 +33,57 @@ test('measures how mixed a playlist is without the unknown songs', () => {
 });
 
 test('fades every mark outside the picked genre', () => {
-  const faded = (kind: 'family' | 'group' | 'genre', id: string) => [
+  const faded = (kind: GenrePick['kind'], id: string) => [
     { family: 'House' }, { family: 'House', group: 'House' }, { family: 'House', group: 'House', genre: 'deep house' }, { family: 'Bass' }, { family: null },
   ].map(mark => isFaded({ kind, id }, mark));
   expect(faded('family', 'House')).toEqual([false, false, false, true, true]);
-  expect(faded('group', 'Techno')).toEqual([false, true, true, true, true]);
-  expect(faded('genre', 'house')).toEqual([false, false, true, true, true]);
+  expect(faded('group', 'Disco')).toEqual([false, true, true, true, true]);
+  expect(faded('exact', 'house')).toEqual([false, false, true, true, true]);
+  expect(faded('genre', 'house')).toEqual([false, false, false, true, true]);
 });
 
 test('names the biggest genre', () => {
   expect(headline(songs, NO_FILTERS)).toBe('House is the biggest genre in your library');
-  expect(headline(songs.slice(1, 3), { ...NO_FILTERS, place: 'p' }, 'Gym')).toBe('House and Techno tie for biggest genre in Gym');
+  expect(headline(songs.slice(1, 3), { ...NO_FILTERS, place: 'p' }, 'Gym')).toBe('Disco and House tie for biggest genre in Gym');
   expect(headline([], NO_FILTERS)).toBe('No genres in this selection');
+});
+
+const trance = [song('Trance', 'trance'), song('Trance', 'progressive trance'), song('Psytrance', 'psytrance'), song('Psytrance', 'full-on'), song('Psytrance', 'night full-on')];
+const labels = (list: Song[], pick: GenrePick | null) => levelOf(list, pick).branches.map(b => `${pickLabel(b.pick)} ${b.songs.length}`);
+
+test('goes from a family down to its subgenres', () => {
+  const all = [...trance, song('Techno', 'techno'), song('Other', 'aboio')];
+  expect(labels(all, null)).toEqual(['Trance 5', 'Techno 1', 'Other 1']);
+  expect(labels(all, { kind: 'family', id: 'Trance' })).toEqual(['Psytrance 3', 'Just Trance 1', 'Progressive trance 1']);
+  expect(labels(all, { kind: 'group', id: 'Psytrance' })).toEqual(['Full-on 2', 'Just Psytrance 1']);
+  expect(labels(all, { kind: 'genre', id: 'full-on' })).toEqual(['Just Full-on 1', 'Night full-on 1']);
+  // Nothing below it, so the list keeps showing its neighbours.
+  expect(labels(all, { kind: 'genre', id: 'night full-on' })).toEqual(['Just Full-on 1', 'Night full-on 1']);
+  expect(labels(all, exactly('psytrance'))).toEqual(['Full-on 2', 'Just Psytrance 1']);
+  expect(labels(all, { kind: 'family', id: 'Techno' })).toEqual(['Trance 5', 'Techno 1', 'Other 1']);
+  expect(pathTo({ kind: 'genre', id: 'night full-on' }).map(pickLabel)).toEqual(['Trance', 'Psytrance', 'Full-on', 'Night full-on']);
+});
+
+test('no song gets lost on the way down', () => {
+  const every = allGenres.filter(groupOf).map(g => song(groupOf(g), g));
+  const check = (list: Song[], pick: GenrePick) => {
+    const branches = branchesOf(list, pick);
+    if (!branches.length) return;
+    expect(branches.flatMap(b => b.songs)).toHaveLength(list.length);
+    for (const b of branches) {
+      expect(new Set(filterSongs(every, { ...NO_FILTERS, genre: b.pick }))).toEqual(new Set(b.songs));
+      if (b.pick.kind !== 'exact') check(b.songs, b.pick);
+    }
+  };
+  for (const { pick, songs: inside } of levelOf(every, null).branches) check(inside, pick);
+});
+
+test('sorts by the date added to a place', () => {
+  const at = (genre: string, likedAt: string | null, added: [string, string][]): Song => ({ ...song('House', genre), likedAt, addedTo: new Map(added) });
+  const list = [at('a', '2026-01-01', [['p', '2026-03-01']]), at('b', '2026-02-01', []), at('c', null, [['p', '2026-04-01']])];
+  const order = (place?: string) => newestFirst(list, place).map(s => s.genre);
+  expect(order()).toEqual(['c', 'a', 'b']);
+  expect(order('liked')).toEqual(['b', 'a', 'c']);
+  expect(order('p')).toEqual(['c', 'a', 'b']);
+  expect(addedAt(list[1]!, 'p')).toBe('');
 });

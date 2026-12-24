@@ -54,7 +54,7 @@ footer { background: var(--sky); border-top: 1px solid var(--line); padding-bloc
 .hero { position: relative; height: clamp(560px, calc(88vh - 64px), 756px); }
 .hero-text { display: grid; gap: 12px; max-width: 600px; padding-top: clamp(24px, 5vh, 52px); position: relative; z-index: 2; width: fit-content; pointer-events: none; }
 .hero-text > * { pointer-events: auto; }
-.hero-text .dim:empty { display: none; }
+.hero-text > :empty { display: none; }
 .short-hero .hero-text { padding-block: 30px 58px; }
 
 /* Towers of lights. LIGHT in Towers.tsx is the 8px here. */
@@ -75,7 +75,7 @@ footer { background: var(--sky); border-top: 1px solid var(--line); padding-bloc
 
 .filter-bar { position: sticky; top: 64px; z-index: 10; background: var(--sky); border-block: 1px solid var(--line); }
 .filter-bar .wrap { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-block: 10px; }
-.filter-bar select { width: auto; max-width: 210px; }
+.filter-bar select { flex: 1 1 130px; min-width: 0; max-width: 210px; }
 .filter-bar .link { min-height: 44px; }
 .filter-count { margin-left: auto; }
 .chip { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 22px; border: 1px solid var(--c); background: var(--well); font-weight: 600; }
@@ -149,6 +149,29 @@ h3 { margin: 0; font: 700 18px/1.25 var(--display); }
 
 .playlist-detail { display: grid; gap: 12px; }
 
+.badge { margin-left: 8px; padding: 0 7px; border-radius: 10px; background: var(--ice); color: var(--sky); font-size: 13px; line-height: 20px; }
+.inbox { margin-block: 24px 60px; }
+.inbox .actions { flex-wrap: nowrap; }
+.file { display: flex; gap: 8px; }
+/* The list can be long, so the result of filing a song stays in view. */
+.filing .write-notice:not(:empty) { position: fixed; z-index: 15; bottom: 16px; left: 50%; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); }
+.filing .write-notice > * { margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--card); box-shadow: 0 8px 32px #000a; }
+.file select { flex: 1; min-width: 150px; max-width: 260px; }
+
+.level { display: grid; gap: 8px; min-width: 0; }
+.level .ranks { max-height: 400px; overflow-y: auto; }
+.path { padding: 0 8px; }
+.path [aria-current] { color: var(--ink); text-decoration: none; font-weight: 600; }
+.activity { width: min(640px, calc(100vw - 32px)); }
+.activity[open] { display: grid; gap: 12px; align-content: start; }
+.activity details { border-top: 1px solid var(--line); }
+.activity summary { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; cursor: pointer; overflow-wrap: anywhere; }
+.activity summary::before { content: '›'; transition: rotate .2s; align-self: start; }
+.activity [open] > summary::before { rotate: 90deg; }
+.activity summary span { flex: 1; }
+.activity time { white-space: nowrap; }
+.activity ul { display: grid; gap: 8px; margin: 0; padding: 8px 0 16px 20px; }
+
 /* The meter has 20 lights of 8px, LIGHTS in PlaylistsPage.tsx. */
 .desk { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; background: var(--vinyl); border-radius: 12px; padding: 12px; }
 .channel { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 8px 6px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); text-align: center; }
@@ -172,6 +195,7 @@ table { width: 100%; border-collapse: collapse; }
 th, td { text-align: start; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--hairline); font-weight: 400; }
 thead th { font-size: 14px; font-weight: 600; color: var(--dim); }
 tbody th a { color: var(--ink); font-weight: 600; }
+tbody .added { white-space: nowrap; }
 .small { display: block; font-size: 14px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
 .actions .btn { padding: 0 14px; }
@@ -188,7 +212,9 @@ dialog form { display: grid; gap: 16px; }
 @media (max-width: 980px) { .wide, .narrow-panel { grid-column: 1 / -1; } }
 @media (max-width: 760px) {
   .top nav { position: fixed; inset: auto 0 0; z-index: 20; margin: 0; background: var(--sky); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
-  .top nav a { flex: 1; justify-content: center; }
+  .top nav a { flex: 1; justify-content: center; padding: 0 8px; }
+  .wide-only { display: none; }
+  .filing .write-notice:not(:empty) { bottom: 80px; }
   body { padding-bottom: 64px; }
   .brand { margin-right: auto; }
   .top .wrap { gap: 8px; }
@@ -205,7 +231,7 @@ dialog form { display: grid; gap: 16px; }
   thead { position: absolute; clip-path: inset(50%); }
   tbody tr { display: grid; gap: 6px; padding-block: 14px; border-bottom: 1px solid var(--line); }
   tbody th, tbody td { border: 0; padding: 0; }
-  .year { display: none; }
+  .year, .added { display: none; }
   .actions { justify-content: flex-start; padding-top: 4px; }
 }
 @media (max-width: 420px) { .brand img { display: none; } }

@@ -5,6 +5,8 @@ import {
 import { db, getSetting, saveSettings, wipeLibrary, type Playlist } from './db.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** The inbox starts with the likes of the last 30 days, not the whole library. */
+const INBOX_START_MS = 30 * DAY_MS;
 export type Report = (message: string) => void;
 
 export async function syncLibrary(client: SpotifyClient, report: Report, now = Date.now()): Promise<void> {
@@ -12,6 +14,7 @@ export async function syncLibrary(client: SpotifyClient, report: Report, now = D
   const previous = await getSetting('userId');
   if (previous && previous !== userId) await wipeLibrary();
   await saveSettings({ userId });
+  if (!await getSetting('inboxSince')) await saveSettings({ inboxSince: now - INBOX_START_MS });
 
   await syncLiked(client, report, now);
   await syncPlaylists(client, report);
@@ -87,7 +90,7 @@ async function syncPlaylists(client: SpotifyClient, report: Report): Promise<voi
   }
 }
 
-async function syncPlaylistItems(client: SpotifyClient, playlist: Playlist): Promise<void> {
+export async function syncPlaylistItems(client: SpotifyClient, playlist: Playlist): Promise<void> {
   let items: SavedTrack[] = [];
   let unreadable = false;
   try {
@@ -100,7 +103,7 @@ async function syncPlaylistItems(client: SpotifyClient, playlist: Playlist): Pro
     await db.tracks.bulkPut(items.map(i => i.track));
     await db.playlistItems.where('playlistId').equals(playlist.id).delete();
     await db.playlistItems.bulkPut(items.map((i, position) => ({ playlistId: playlist.id, position, trackId: i.track.id, addedAt: i.addedAt })));
-    await db.playlists.update(playlist.id, { itemsSnapshotId: playlist.snapshotId, unreadable });
+    await db.playlists.update(playlist.id, { snapshotId: playlist.snapshotId, itemsSnapshotId: playlist.snapshotId, unreadable });
   });
 }
 

@@ -6,6 +6,7 @@ import { useElementSize } from '../useElementSize.ts';
 
 const WIDE = 980;
 const MOST_TOWERS = 15;
+const MOST_FAMILIES = 8;
 const LIGHT = 8; // pixels, the same as in the stylesheet
 const LABEL = 24;
 const UNITS = [1, 2, 3, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
@@ -26,7 +27,7 @@ export function Towers({ songs, picked, onPick, text }: Props) {
   const wide = size.width >= WIDE;
   const kind = wide ? 'group' : 'family';
   const all = countBy(songs, wide ? s => s.group === OTHER ? null : s.group : familyName);
-  const towers = all.slice(0, MOST_TOWERS).reverse();
+  const towers = all.slice(0, wide ? MOST_TOWERS : MOST_FAMILIES).reverse();
   const known = songs.filter(s => s.group).length;
   const counts = towers.map(t => t.count).join();
   const heading = text.current?.textContent;

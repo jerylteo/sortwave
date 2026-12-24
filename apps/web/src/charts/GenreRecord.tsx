@@ -1,6 +1,8 @@
-import { memo, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { families, genreLabel, OTHER } from '@sortwave/genre';
+import { memo, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { families, OTHER } from '@sortwave/genre';
 import { number, percent, songCount, tip } from '../format.ts';
+import { GenreLevel } from '../GenreLevel.tsx';
+import { exactly, pickLabel, samePick } from '../genreTree.ts';
 import { countBy, familyColor, familyName, filterSongs, inkOn, isFaded, NO_FILTERS, pickFamily, type GenrePick, type Song } from '../library.ts';
 
 const TURN = Math.PI * 2;
@@ -10,13 +12,9 @@ const GROOVES = [86, 96, 106, 116, 138, 149, 160, 181, 190, 199, 214];
 /** Thinner slices are too small to see or click, so they are left blank. */
 const MIN_SLICE = TURN / 360 * 0.6;
 const MIN_LABEL = TURN * 0.075;
-const TOP_GENRES = 7;
 
 interface Slice { ring: keyof typeof RINGS; pick: GenrePick; family: string | null; group?: string; genre?: string; count: number; start: number; angle: number }
-interface Props { songs: Song[]; picked: GenrePick | null; moving: boolean; onPick: (pick: GenrePick) => void }
-
-const label = (pick: GenrePick) => pick.kind === 'genre' ? genreLabel(pick.id) : pick.id;
-const samePick = (a: GenrePick | null, b: GenrePick) => a?.kind === b.kind && a.id === b.id;
+interface Props { songs: Song[]; picked: GenrePick | null; moving: boolean; onPick: (pick: GenrePick | null) => void }
 
 function arc(inner: number, outer: number, start: number, angle: number): string {
   const end = start + Math.min(angle, TURN - 0.0005);
@@ -40,7 +38,7 @@ function slicesOf(songs: Song[]): Slice[] {
       slices.push({ ring: 'group', pick: { kind: 'group', id: group }, family, group, count, start: groupStart, angle: count * perSong });
       let genreStart = groupStart;
       for (const { id: genre, count: n } of countBy(inFamily, s => s.group === group ? s.genre : null)) {
-        slices.push({ ring: 'genre', pick: { kind: 'genre', id: genre }, family, group, genre, count: n, start: genreStart, angle: n * perSong });
+        slices.push({ ring: 'genre', pick: exactly(genre), family, group, genre, count: n, start: genreStart, angle: n * perSong });
         genreStart += n * perSong;
       }
       groupStart += count * perSong;
@@ -54,7 +52,6 @@ function slicesOf(songs: Song[]): Slice[] {
 export function GenreRecord({ songs, picked, moving, onPick }: Props) {
   const sorted = songs.filter(s => s.group);
   const chosen = picked ? filterSongs(songs, { ...NO_FILTERS, genre: picked }) : sorted;
-  const top = countBy(picked && picked.kind !== 'genre' ? chosen : sorted, s => s.genre).slice(0, TOP_GENRES);
   const { angle, dragged, handlers } = useSpin(moving);
   const slices = slicesOf(sorted);
   const labelColor = picked ? familyColor(pickFamily(picked)) : 'var(--sun)';
@@ -78,18 +75,10 @@ export function GenreRecord({ songs, picked, moving, onPick }: Props) {
       <circle cy="-48" r="6" className="vinyl" />
       <text y="3" className="record-count" fill={labelInk}>{number(chosen.length)}</text>
       <text y="26" className="record-name" fill={labelInk}>
-        {(picked ? wrapWords(label(picked)) : ['with a genre']).map((line, i) => <tspan key={line} x="0" dy={i ? 17 : 0}>{line}</tspan>)}
+        {(picked ? wrapWords(pickLabel(picked)) : ['with a genre']).map((line, i) => <tspan key={line} x="0" dy={i ? 17 : 0}>{line}</tspan>)}
       </text>
     </svg>
-    <div>
-      <h3>Top exact genres</h3>
-      <div className="ranks">{top.map(({ id, count }) => {
-        const pick: GenrePick = { kind: 'genre', id };
-        return <button key={id} aria-pressed={samePick(picked, pick)} onClick={() => onPick(pick)} style={{ '--c': familyColor(pickFamily(pick)), '--share': count / top[0]!.count } as CSSProperties}>
-          <span>{genreLabel(id)}</span><span className="count">{number(count)}</span><span className="meter" />
-        </button>;
-      })}</div>
-    </div>
+    <GenreLevel songs={songs} picked={picked} onPick={onPick} />
   </div>;
 }
 
@@ -104,10 +93,10 @@ interface SlicesProps { slices: Slice[]; total: number; picked: GenrePick | null
 const Slices = memo(function Slices({ slices, total, picked, onPick }: SlicesProps) {
   return slices.filter(s => s.angle >= MIN_SLICE).map(({ ring, pick, family, group, genre, count, start, angle }) => {
     const [inner, outer] = RINGS[ring];
-    const name = label(pick);
+    const name = pickLabel(pick);
     return <path key={`${ring} ${pick.id} ${start.toFixed(4)}`} d={arc(inner, outer, start, angle)}
       fill={familyColor(family)} fillOpacity={OPACITY[ring]} opacity={isFaded(picked, { family, group, genre }) ? 0.22 : 1}
-      // The list beside the record holds the biggest exact genres, so the edge stays out of the tab order.
+      // The list beside the record holds every genre, so the edge stays out of the tab order.
       role="button" tabIndex={genre ? -1 : 0} aria-pressed={samePick(picked, pick)} aria-label={`${name}, ${songCount(count)}`}
       data-tip={tip(songCount(count), name, `${percent(count, total)} of songs with a genre`)}
       onClick={() => onPick(pick)}

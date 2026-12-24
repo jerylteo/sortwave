@@ -2,24 +2,25 @@ import { useMemo, useState } from 'react';
 import type { PageProps } from './Dashboard.tsx';
 import { FilterBar } from './FilterBar.tsx';
 import { number } from './format.ts';
-import { filterSongs } from './library.ts';
+import { filterSongs, newestFirst } from './library.ts';
 import { SongTable } from './SongTable.tsx';
 
 const PAGE = 100;
 
 export function LibraryPage({ songs, playlists, filters, onChange, notices, writes }: PageProps) {
   const [page, setPage] = useState({ filters, rows: PAGE });
-  const found = useMemo(() => filterSongs(songs, filters).sort((a, b) => a.track.name.localeCompare(b.track.name)), [songs, filters]);
+  const found = useMemo(() => newestFirst(filterSongs(songs, filters), filters.place), [songs, filters]);
+  const forGenres = useMemo(() => filterSongs(songs, filters, 'genre'), [songs, filters]);
   const rows = page.filters === filters ? page.rows : PAGE; // new filters start at the top
 
   return <>
     <section className="short-hero"><div className="wrap"><div className="hero-text">
-      <h1>Library</h1><p>Confirm a guess or change a genre. Your changes stay in this browser.</p>{notices}
+      <h1>Library</h1><p>Confirm a guess or change a genre. Your changes stay in this browser. The songs you added last come first.</p>{notices}
     </div></div><div id="horizon" /></section>
-    <FilterBar filters={filters} songs={found} writes={writes} playlists={playlists} onChange={onChange} />
+    <FilterBar filters={filters} songs={found} forGenres={forGenres} writes={writes} playlists={playlists} onChange={onChange} />
     <div className="wrap grid"><section className="panel full" aria-label="Songs">
       <input type="search" aria-label="Search songs" placeholder="Search by song, artist or genre" value={filters.text} onChange={e => onChange({ text: e.target.value })} />
-      {found.length > 0 ? <SongTable songs={found.slice(0, rows)} /> : <p>No songs match. Try a different search or clear the filters.</p>}
+      {found.length > 0 ? <SongTable songs={found.slice(0, rows)} place={filters.place} /> : <p>No songs match. Try a different search or clear the filters.</p>}
       {found.length > rows && <button className="btn alt" onClick={() => setPage({ filters, rows: rows + PAGE })}>Show {number(Math.min(PAGE, found.length - rows))} more</button>}
     </section></div>
   </>;
