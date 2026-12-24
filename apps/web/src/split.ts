@@ -1,8 +1,7 @@
-import { branchesOf, keyOf, pickName, type Branch } from './genreTree.ts';
+import { branchesOf, keyOf, levelOf, pickName, type Branch } from './genreTree.ts';
 import { familyName, filterSongs, NO_FILTERS, type GenrePick, type Song, type Source } from './library.ts';
 import type { NewPlaylist } from './writes.ts';
 
-export type SplitBy = 'family' | 'group';
 export interface Channel {
   key: string;
   /** Null holds the songs that cannot be sorted. They stay out of the split. */
@@ -24,23 +23,20 @@ export interface Card extends Channel { channels: Channel[] }
 const sortCards = <T extends Channel>(cards: T[]) => cards.sort((a, b) => Number(!a.pick) - Number(!b.pick) || b.songs.length - a.songs.length);
 
 /** The genres on one level of the split: the top, or what is below the pick. Songs that cannot be sorted come last. */
-export function cardsOf(songs: Song[], by: SplitBy, below: GenrePick | null, opened: GenrePick[]): Card[] {
+export function cardsOf(songs: Song[], below: GenrePick | null, opened: GenrePick[]): Card[] {
   const isOpen = new Set(opened.map(keyOf));
   const channelsIn = ({ pick, songs: inside }: Branch): Channel[] =>
     isOpen.has(keyOf(pick)) ? branchesOf(inside, pick).flatMap(channelsIn) : [{ key: keyOf(pick), pick, songs: inside }];
   const toCard = (branch: Branch): Card => ({ key: keyOf(branch.pick), ...branch, channels: channelsIn(branch) });
   if (below) return sortCards(branchesOf(filterSongs(songs, { ...NO_FILTERS, genre: below }), below).map(toCard));
 
-  const top = Map.groupBy(songs, song => by === 'family' ? familyName(song) : song.group);
-  return sortCards([...top].map(([id, inside]) => {
-    if (id) return toCard({ pick: { kind: by, id }, songs: inside });
-    const unsorted: Channel = { key: UNSORTED, pick: null, songs: inside };
-    return { ...unsorted, channels: [unsorted] };
-  }));
+  const unsorted: Channel = { key: UNSORTED, pick: null, songs: songs.filter(s => !s.group) };
+  const cards = levelOf(songs, null).branches.map(toCard);
+  return sortCards(unsorted.songs.length ? [...cards, { ...unsorted, channels: [unsorted] }] : cards);
 }
 
 /** Every playlist that the split can make, biggest first. */
-export const channelsOf = (songs: Song[], by: SplitBy, opened: GenrePick[] = []) => sortCards(cardsOf(songs, by, null, opened).flatMap(c => c.channels));
+export const channelsOf = (songs: Song[], opened: GenrePick[] = []) => sortCards(cardsOf(songs, null, opened).flatMap(c => c.channels));
 
 export interface SplitChoices {
   /** Channels the user switched on or off, by key. */

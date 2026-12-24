@@ -1,5 +1,4 @@
 import { useMemo, useRef } from 'react';
-import { OTHER } from '@sortwave/genre';
 import { GenreRecord } from './charts/GenreRecord.tsx';
 import { FamilyLegend, MixedPlaylists } from './charts/MixedPlaylists.tsx';
 import { Sources } from './charts/Sources.tsx';
@@ -9,7 +8,7 @@ import type { PageProps } from './Dashboard.tsx';
 import { FilterBar } from './FilterBar.tsx';
 import { number, songCount } from './format.ts';
 import { samePick } from './genreTree.ts';
-import { countBy, filterSongs, NO_GROUP, type Filters, type GenrePick, type Song } from './library.ts';
+import { countBy, familyName, filterSongs, NO_GROUP, type Filters, type GenrePick, type Song } from './library.ts';
 
 export function MixPage({ songs, playlists, filters, onChange, moving, notices, writes }: PageProps) {
   const text = useRef<HTMLDivElement>(null);
@@ -44,7 +43,7 @@ export function MixPage({ songs, playlists, filters, onChange, moving, notices, 
     <FilterBar filters={filters} songs={shown} forGenres={forGenres} forCountries={forCountries} writes={writes} playlists={playlists} onChange={onChange} />
     <div className="wrap grid">
       <section className="panel wide">
-        <header><h2>Every genre on one record</h2><p className="dim">Families in the middle, exact genres at the edge. Pick a genre in the list to see its subgenres. Drag the record to spin it.</p></header>
+        <header><h2>Every genre on one record</h2><p className="dim">Main genres in the middle, their subgenres towards the edge. Pick a genre in the list to see its subgenres. Drag the record to spin it.</p></header>
         <GenreRecord songs={forGenres} picked={genre} moving={moving} onPick={pickGenre} />
       </section>
       <section className="panel narrow-panel">
@@ -58,7 +57,7 @@ export function MixPage({ songs, playlists, filters, onChange, moving, notices, 
         <Years songs={forYears} all={songs} picked={filters.years} onPick={years => onChange({ years })} />
       </section>
       <section className="panel full">
-        <header><h2>Which playlists are mixed up?</h2><p className="dim">Most mixed first. The percentage is the biggest family's share of the songs that have a genre. Open a playlist to split it.</p></header>
+        <header><h2>Which playlists are mixed up?</h2><p className="dim">Most mixed first. The percentage is the biggest main genre's share of the songs that have a genre. Open a playlist to split it.</p></header>
         <MixedPlaylists playlists={playlists} songs={forPlaylists} picked={genre} onOpen={id => { location.hash = `playlists/${id}`; }} />
       </section>
     </div>
@@ -66,7 +65,7 @@ export function MixPage({ songs, playlists, filters, onChange, moving, notices, 
 }
 
 export function headline(songs: Song[], filters: Filters, playlist?: string): string {
-  const groups = countBy(songs, s => s.group === OTHER ? null : s.group);
+  const groups = countBy(songs, familyName);
   const best = groups.filter(g => g.count === groups[0]!.count).map(g => g.id);
   if (!best.length) return 'No genres in this selection';
   const place = filters.source || filters.country || filters.years || filters.text ? 'in this selection' : playlist ? `in ${playlist}` : filters.place ? 'in your liked songs' : 'in your library';

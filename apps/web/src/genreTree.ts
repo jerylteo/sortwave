@@ -24,13 +24,12 @@ function stepBelow(song: Song, pick: GenrePick): GenrePick | null {
   return hasSubgenres(pick.id) ? exactly(pick.id) : null;
 }
 
-/** Whether the songs of a pick can be told apart further. */
-export const canOpen = (songs: Song[], pick: GenrePick) => songs.some(s => (stepBelow(s, pick)?.kind ?? 'exact') !== 'exact');
+/** A group such as Pop shares its place in the tree with the family it is named after. */
+export const groupPick = (group: string): GenrePick => ({ kind: familyOf(group)?.name === group ? 'family' : 'group', id: group });
 
 export interface Branch { pick: GenrePick; songs: Song[] }
 
-/** The places below a pick with their songs, biggest first. */
-export function branchesOf(songs: Song[], pick: GenrePick): Branch[] {
+function stepDown(songs: Song[], pick: GenrePick): Branch[] {
   const branches = new Map<string, Branch>();
   for (const song of songs) {
     const below = stepBelow(song, pick);
@@ -41,6 +40,23 @@ export function branchesOf(songs: Song[], pick: GenrePick): Branch[] {
   }
   return [...branches.values()].sort((a, b) => b.songs.length - a.songs.length);
 }
+
+/** Skips genres whose songs all sit in one subgenre: 8 synth-pop songs that are all electropop show as electropop. */
+function skipSame(branch: Branch): Branch {
+  const [only, second] = stepDown(branch.songs, branch.pick);
+  return only && !second && only.pick.kind !== 'exact' ? skipSame(only) : branch;
+}
+
+/** The places below a pick with their songs, biggest first. */
+export function branchesOf(songs: Song[], pick: GenrePick): Branch[] {
+  const branches = stepDown(songs, pick).map(skipSame);
+  const [only, second] = branches;
+  const below = only && !second ? stepDown(only.songs, only.pick).map(skipSame) : [];
+  return below.length > 1 ? below : branches;
+}
+
+/** Whether the songs of a pick can be told apart further. */
+export const canOpen = (songs: Song[], pick: GenrePick) => branchesOf(songs, pick).length > 1;
 
 /** From the family down to the pick itself. */
 export function pathTo(pick: GenrePick): GenrePick[] {
@@ -59,7 +75,11 @@ export function levelOf(songs: Song[], pick: GenrePick | null): { path: GenrePic
   if (pick) {
     const inside = filterSongs(songs, { ...NO_FILTERS, genre: pick });
     const path = pathTo(pick);
-    if (canOpen(inside, pick)) return { path, branches: branchesOf(inside, pick) };
+    const branches = branchesOf(inside, pick);
+    if (branches.length > 1) {
+      const sizes = path.map(step => filterSongs(songs, { ...NO_FILTERS, genre: step }).length);
+      return { path: path.filter((_, i) => i === 0 || i === path.length - 1 || sizes[i] !== sizes[i + 1]), branches };
+    }
     return levelOf(songs, path.at(-2) ?? null);
   }
   const known = songs.filter(s => s.group);

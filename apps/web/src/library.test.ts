@@ -44,7 +44,7 @@ test('fades every mark outside the picked genre', () => {
 
 test('names the biggest genre', () => {
   expect(headline(songs, NO_FILTERS)).toBe('House is the biggest genre in your library');
-  expect(headline(songs.slice(1, 3), { ...NO_FILTERS, place: 'p' }, 'Gym')).toBe('Disco and House tie for biggest genre in Gym');
+  expect(headline(songs.slice(1, 3), { ...NO_FILTERS, place: 'p' }, 'Gym')).toBe('House is the biggest genre in Gym');
   expect(headline([], NO_FILTERS)).toBe('No genres in this selection');
 });
 
@@ -62,6 +62,14 @@ test('goes from a family down to its subgenres', () => {
   expect(labels(all, exactly('psytrance'))).toEqual(['Full-on 2', 'Just Psytrance 1']);
   expect(labels(all, { kind: 'family', id: 'Techno' })).toEqual(['Trance 5', 'Techno 1', 'Other 1']);
   expect(pathTo({ kind: 'genre', id: 'night full-on' }).map(pickLabel)).toEqual(['Trance', 'Psytrance', 'Full-on', 'Night full-on']);
+});
+
+test('skips a genre whose songs are all in one subgenre', () => {
+  const list = [...['electropop', 'electropop', 'pop', 'k-pop'].map(g => song(groupOf(g), g))];
+  expect(labels(list, { kind: 'family', id: 'Pop' })).toEqual(['Electropop 2', 'Just Pop 1', 'K-pop 1']);
+  // All trance here is psytrance, so opening Trance goes straight to what tells the songs apart.
+  expect(labels(trance.slice(2), { kind: 'family', id: 'Trance' })).toEqual(['Full-on 2', 'Just Psytrance 1']);
+  expect(levelOf(trance.slice(2), { kind: 'genre', id: 'full-on' }).path.map(pickLabel)).toEqual(['Trance', 'Psytrance', 'Full-on']);
 });
 
 test('no song gets lost on the way down', () => {

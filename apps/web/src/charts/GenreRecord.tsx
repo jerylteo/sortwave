@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { families, OTHER } from '@sortwave/genre';
 import { number, percent, songCount, tip } from '../format.ts';
 import { GenreLevel } from '../GenreLevel.tsx';
-import { exactly, pickLabel, samePick } from '../genreTree.ts';
+import { exactly, groupPick, pickLabel, samePick } from '../genreTree.ts';
 import { countBy, familyColor, familyName, filterSongs, inkOn, isFaded, NO_FILTERS, pickFamily, type GenrePick, type Song } from '../library.ts';
 
 const TURN = Math.PI * 2;
@@ -35,7 +35,7 @@ function slicesOf(songs: Song[]): Slice[] {
     slices.push({ ring: 'family', pick, family, group: family ? undefined : OTHER, count: inFamily.length, start: familyStart, angle: inFamily.length * perSong });
     let groupStart = familyStart;
     for (const { id: group, count } of countBy(inFamily, s => s.group)) {
-      slices.push({ ring: 'group', pick: { kind: 'group', id: group }, family, group, count, start: groupStart, angle: count * perSong });
+      slices.push({ ring: 'group', pick: groupPick(group), family, group, count, start: groupStart, angle: count * perSong });
       let genreStart = groupStart;
       for (const { id: genre, count: n } of countBy(inFamily, s => s.group === group ? s.genre : null)) {
         slices.push({ ring: 'genre', pick: exactly(genre), family, group, genre, count: n, start: genreStart, angle: n * perSong });

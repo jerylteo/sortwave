@@ -100,16 +100,15 @@ const song = (id: string, group: string | null, source: Source = 'track'): Song 
 const songs = [
   ...ids(4).map(id => song(id, 'House')), ...ids(2, 10).map(id => song(id, 'Techno')), song('weak', 'House', 'inferred'), song('none', null, 'none'),
 ];
-const plan = (more: Partial<SplitChoices> = {}, by: 'group' | 'family' = 'group') =>
-  planSplit('Gym', channelsOf(songs, by), { switched: {}, leftOut: new Set(), includeWeak: false, ...more });
+const plan = (more: Partial<SplitChoices> = {}) =>
+  planSplit('Gym', channelsOf(songs), { switched: {}, leftOut: new Set(), includeWeak: false, ...more });
 
 test('splits by genre, without small genres, weak guesses and unsorted songs', () => {
   expect(plan()).toEqual([{ name: 'Gym: House', trackIds: ids(4) }]);
   expect(plan({ includeWeak: true, leftOut: new Set(['t0']) })).toEqual([{ name: 'Gym: House', trackIds: ['t1', 't2', 't3', 'weak'] }]);
-  expect(plan({ switched: { 'group|House': false, 'group|Techno': true } })).toEqual([{ name: 'Gym: Techno', trackIds: ids(2, 10) }]);
-  expect(plan({}, 'family')).toEqual([{ name: 'Gym: House', trackIds: ids(4) }]);
+  expect(plan({ switched: { 'family|House': false, 'family|Techno': true } })).toEqual([{ name: 'Gym: Techno', trackIds: ids(2, 10) }]);
   const trance = ['trance', 'psytrance', 'full-on', 'full-on'].map((genre, i) => ({ ...song(`${genre}${i}`, i ? 'Psytrance' : 'Trance'), genre }));
-  const names = (...opened: GenrePick[]) => channelsOf(trance, 'family', opened).map(c => `${c.key} ${c.songs.length}`);
+  const names = (...opened: GenrePick[]) => channelsOf(trance, opened).map(c => `${c.key} ${c.songs.length}`);
   expect(names()).toEqual(['family|Trance 4']);
   expect(names({ kind: 'family', id: 'Trance' })).toEqual(['group|Psytrance 3', 'exact|trance 1']);
   expect(names({ kind: 'family', id: 'Trance' }, { kind: 'group', id: 'Psytrance' })).toEqual(['genre|full-on 2', 'exact|psytrance 1', 'exact|trance 1']);
@@ -119,12 +118,12 @@ test('a card counts the playlists it was split into', () => {
   const trance = ['trance', 'trance', 'trance', 'psytrance', 'full-on'].map((genre, i) => ({ ...song(`${genre}${i}`, i > 2 ? 'Psytrance' : 'Trance'), genre }));
   const family: GenrePick = { kind: 'family', id: 'Trance' };
   const start: SplitChoices = { switched: {}, leftOut: new Set(), includeWeak: false };
-  const [whole] = cardsOf(trance, 'family', null, []);
+  const [whole] = cardsOf(trance, null, []);
   expect(countOn(whole!, start)).toEqual({ on: 1, of: 1 });
-  const [parted] = cardsOf(trance, 'family', null, [family]);
+  const [parted] = cardsOf(trance, null, [family]);
   expect(countOn(parted!, start)).toEqual({ on: 1, of: 2 });
   expect(countOn(parted!, switchAll(parted!.channels, true, start))).toEqual({ on: 2, of: 2 });
-  expect(cardsOf(trance, 'family', family, [family]).map(c => c.key)).toEqual(['exact|trance', 'group|Psytrance']);
+  expect(cardsOf(trance, family, [family]).map(c => c.key)).toEqual(['exact|trance', 'group|Psytrance']);
 });
 
 test('skipping a new like can be undone and shows in the log', async () => {
@@ -137,8 +136,8 @@ test('skipping a new like can be undone and shows in the log', async () => {
 });
 
 test('never switches on a channel without songs to move', () => {
-  const [house] = channelsOf([song('a', 'House', 'name')], 'group');
-  expect(isOn(house!, { switched: { 'group|House': true }, leftOut: new Set(), includeWeak: false })).toBe(false);
+  const [house] = channelsOf([song('a', 'House', 'name')]);
+  expect(isOn(house!, { switched: { 'family|House': true }, leftOut: new Set(), includeWeak: false })).toBe(false);
 });
 
 test('renames, removes and brings back a playlist with its songs', async () => {
