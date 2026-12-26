@@ -61,7 +61,10 @@ export interface Settings {
   playlistsMissing: boolean;
 }
 
-export const db = new Dexie('sortwave') as Dexie & {
+/** The demo has a database of its own, so it never touches a real library. */
+export const DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
+
+export const db = new Dexie(DEMO ? 'sortwave-demo' : 'sortwave') as Dexie & {
   tracks: EntityTable<SpotifyTrack, 'id'>;
   liked: EntityTable<Liked, 'trackId'>;
   playlists: EntityTable<Playlist, 'id'>;

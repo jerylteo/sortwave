@@ -14,7 +14,7 @@ export interface Page<T> { items: T[]; next: string | null; total: number }
 const wait = (seconds: number) => new Promise(resolve => setTimeout(resolve, seconds * 1000));
 
 export class SpotifyClient {
-  constructor(private session: Session) {}
+  constructor(private session: Pick<Session, 'accessToken' | 'forgetAccessToken'>) {}
 
   get<T>(path: string): Promise<T> {
     return this.request('GET', path);
