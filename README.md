@@ -6,6 +6,8 @@ Sortwave is a static website with no server. Your library and your Spotify login
 
 This is an early version. It can log in, read your library, chart it by genre, release year and playlist, filter it by the country of the artist, and split a playlist into new private playlists by genre. You can also rename and remove playlists, and file new likes into the playlist that fits their genre. Splitting never changes the original playlist. Spotify asks for your permission before the first change.
 
+To connect it with your Spotify account, follow the [setup guide](docs/setup.md).
+
 ## Run it
 
 You need Node 22 or newer, and Spotify Premium.
@@ -13,7 +15,7 @@ You need Node 22 or newer, and Spotify Premium.
 1. Run `npm ci`.
 2. Run `npm run genres` to download the genre file. It needs the [GitHub CLI](https://cli.github.com). You can also save `genres.bin` from the "Genre file" release to `apps/web/public`.
 3. Run `npm run dev` and open http://127.0.0.1:5173.
-4. Follow the steps on the page to connect your own Spotify app.
+4. Follow the [setup guide](docs/setup.md) to connect your own Spotify app.
 
 `npm test` runs the tests and `npm run typecheck` checks the types. To host the site in a subfolder, set `BASE_PATH`, for example `BASE_PATH=/sortwave/ npm run build`.
 

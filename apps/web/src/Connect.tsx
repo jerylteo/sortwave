@@ -25,7 +25,7 @@ export function Connect({ clientId = '' }: { clientId?: string }) {
       <section className="panel">
         <h2>Connect Spotify</h2>
         <ol className="steps">
-          <li>Open your <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify developer dashboard</a> and create an app, or open one you have. Choose Web API.</li>
+          <li>Open your <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify developer dashboard</a> and create an app, or open one you have. Any name works. If it asks for an API, choose Web API.</li>
           <li>Add this redirect URI to the app and save it:
             <span className="copy"><code>{uri}</code>
               <button className="btn alt" type="button" onClick={() => navigator.clipboard.writeText(uri).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy'}</button></span></li>
@@ -38,6 +38,14 @@ export function Connect({ clientId = '' }: { clientId?: string }) {
           <button className="btn">Log in with Spotify</button>
         </form>
       </section>
+      <details className="panel help">
+        <summary>Something went wrong?</summary>
+        <ul>
+          <li><b>Spotify shows an error about the redirect URI.</b> It has to be exactly the address above, with the slash at the end.</li>
+          <li><b>The login works, but Spotify refuses to share your library.</b> The app belongs to someone else, who has to add you under User Management. Or create your own.</li>
+        </ul>
+        <p><a href="https://github.com/jerylteo/sortwave/blob/main/docs/setup.md" target="_blank" rel="noreferrer">Read the full setup guide</a></p>
+      </details>
       <p className="dim">This login only lets Sortwave read your library. It asks again before it changes anything.</p>
     </main>
   </>;
