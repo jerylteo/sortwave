@@ -7,7 +7,7 @@ import { Backdrop } from './Backdrop.tsx';
 import { ExportReminder } from './CorrectionsBar.tsx';
 import { db, DEMO, logOut, type Playlist, type Settings } from './db.ts';
 import { FirstSync, SetupHelp } from './FirstSync.tsx';
-import { GenreNotice, GenreProvider } from './GenreChanges.tsx';
+import { GenreNotice, GenreProvider } from './GenreNotice.tsx';
 import { newLikes } from './inbox.ts';
 import { buildSongs, familyColor, NO_FILTERS, pickFamily, withoutGonePlace, type Filters, type Song } from './library.ts';
 import { LibraryPage } from './LibraryPage.tsx';

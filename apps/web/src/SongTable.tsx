@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { genreLabel } from '@sortwave/genre';
 import { countryLabel, dateLabel } from './format.ts';
-import { useGenres } from './GenreChanges.tsx';
+import { useGenres } from './GenreNotice.tsx';
 import { GenreDialog } from './GenreDialog.tsx';
 import { SpotifyLink } from './SpotifyLink.tsx';
 import { addedAt, groupColor, isGuess, SOURCE_LABELS, type Song } from './library.ts';

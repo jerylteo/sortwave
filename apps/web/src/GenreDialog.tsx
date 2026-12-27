@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { allGenres, genreLabel, matchGenre, suggestGenres } from '@sortwave/genre';
 import { songCount } from './format.ts';
-import { useGenres } from './GenreChanges.tsx';
+import { useGenres } from './GenreNotice.tsx';
 import type { Song } from './library.ts';
 
 export function GenreDialog({ song, onClose }: { song: Song; onClose: () => void }) {
