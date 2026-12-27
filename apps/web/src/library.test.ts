@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { allGenres, groupOf } from '@sortwave/genre';
-import { addedAt, filterSongs, isFaded, mixOf, newestFirst, NO_FILTERS, type Filters, type GenrePick, type Song } from './library.ts';
+import { addedAt, filterSongs, isFaded, mixOf, newestFirst, NO_FILTERS, withoutGonePlace, type Filters, type GenrePick, type Song } from './library.ts';
 import { branchesOf, exactly, levelOf, pathTo, pickLabel } from './genreTree.ts';
 import { headline } from './MixPage.tsx';
 
@@ -84,6 +84,14 @@ test('no song gets lost on the way down', () => {
     }
   };
   for (const { pick, songs: inside } of levelOf(every, null).branches) check(inside, pick);
+});
+
+test('drops the filter on a removed playlist and keeps the others', () => {
+  const filters: Filters = { ...NO_FILTERS, place: 'p', text: 'x' };
+  expect(withoutGonePlace(filters, [{ id: 'p' }])).toBe(filters);
+  expect(withoutGonePlace(filters, [])).toEqual({ ...filters, place: '' });
+  const liked: Filters = { ...filters, place: 'liked' };
+  expect(withoutGonePlace(liked, [])).toBe(liked);
 });
 
 test('sorts by the date added to a place', () => {

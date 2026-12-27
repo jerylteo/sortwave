@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'vitest';
 import type { Found } from '@sortwave/genre';
 import { SpotifyError, type SpotifyClient } from '@sortwave/spotify';
 import { db, getSetting, logOut, saveSettings, removeOldData } from './db.ts';
-import { lookUpGenres } from './genres.ts';
+import { lookUpGenres, lookUpNewSongs } from './genres.ts';
 import { buildSongs, filterSongs, NO_COUNTRY, NO_FILTERS } from './library.ts';
 import { syncLibrary } from './sync.ts';
 
@@ -148,9 +148,20 @@ test('looks up new songs once, and all songs when the genre file changes', async
   await lookUpGenres(find); // a new file alone is enough
   expect(asked).toEqual([4, 0, 1, 5, 0, 5]);
   expect(await getSetting('genreFileVersion')).toBe('v3');
-  const songs = buildSongs(await db.tracks.toArray(), [], [], await db.genres.toArray(), []);
+  const songs = buildSongs(await db.tracks.toArray(), await db.liked.toArray(), await db.playlistItems.toArray(), await db.genres.toArray(), []);
   const from = (country: string) => filterSongs(songs, { ...NO_FILTERS, country }).map(s => s.track.id);
   expect([from('KR'), from('US'), from(NO_COUNTRY)]).toEqual([['1'], [], ['2', '3', '4', '9']]);
+});
+
+test('after a change, looks up genres only when songs are new, and never fails the change', async () => {
+  let asked = 0;
+  const find = async () => { asked++; return { found: { byIsrc: new Map(), byArtistId: new Map(), byName: new Map(), countries: { byIsrc: new Map(), byArtistId: new Map() } }, version: 'v1' }; };
+  await sync();
+  await lookUpNewSongs(async () => { throw new TypeError('offline'); });
+  expect(await db.genres.count()).toBe(0);
+  await lookUpNewSongs(find);
+  await lookUpNewSongs(find);
+  expect([asked, await db.genres.count()]).toEqual([1, 4]);
 });
 
 test('own corrections win, and filters combine', async () => {

@@ -19,6 +19,12 @@ const findInFile: FindGenres = async (tracks, version) => {
   return answer;
 };
 
+/** After a change that brought in songs. The change itself worked, so a failed lookup waits for the next refresh. */
+export async function lookUpNewSongs(find: FindGenres = findInFile): Promise<void> {
+  const known = new Set(await db.genres.toCollection().primaryKeys());
+  if ((await db.tracks.toCollection().primaryKeys()).some(id => !known.has(id))) await lookUpGenres(find).catch(() => {});
+}
+
 /** Looks up songs that have no stored answer yet, or every song when the genre file is new. */
 export async function lookUpGenres(find: FindGenres = findInFile): Promise<void> {
   const [tracks, done, version] = await Promise.all([db.tracks.toArray(), db.genres.toCollection().primaryKeys(), getSetting('genreFileVersion')]);

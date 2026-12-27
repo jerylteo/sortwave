@@ -44,3 +44,27 @@ test('every change works in the demo', async () => {
   expect(await db.playlists.get(created!.id)).toBeUndefined();
   expect(await db.activity.count()).toBe(0);
 });
+
+test('every change updates the songs at once, without a refresh', async () => {
+  await fillDemo(now);
+  const client = new DemoSpotify();
+  const count = async () => buildSongs(await db.tracks.toArray(), await db.liked.toArray(), await db.playlistItems.toArray(), await db.genres.toArray(), []).length;
+  const before = await count();
+  const playlist = (await db.playlists.toArray()).find(p => p.name === 'Road trip')!;
+  const used = new Set([...await db.liked.toArray(), ...(await db.playlistItems.toArray()).filter(i => i.playlistId !== playlist.id)].map(i => i.trackId));
+
+  const removed = await remove(client, playlist);
+  expect(used.size).toBeLessThan(before);
+  expect(await count()).toBe(used.size);
+  const gone = removed.items.map(i => i.trackId).find(id => !used.has(id))!;
+  await undoRemove(client, removed);
+  expect(await count()).toBe(before);
+
+  // A song that is only in the playlist it was just added to leaves again with undo.
+  await remove(client, playlist);
+  const filed: Filed[] = [];
+  await fileSongs(client, (await db.playlists.toArray())[0]!, [gone], done => filed.push(done));
+  expect(await count()).toBe(used.size + 1);
+  await undoFiling(client, filed[0]!);
+  expect(await count()).toBe(used.size);
+});

@@ -5,6 +5,7 @@ import { setSkipped } from './activity.ts';
 import { remove, rename, undoRemove, type Removed } from './changes.ts';
 import { db, type Playlist, type Settings } from './db.ts';
 import { fileSongs, undoFiling, type Filed } from './filing.ts';
+import { lookUpNewSongs } from './genres.ts';
 import { goToLogin, spotify } from './spotify.ts';
 import { planPlaylists, runWrites, type NewPlaylist } from './writes.ts';
 
@@ -93,9 +94,14 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
       if (!allowed) return allow();
       const filed: Filed[] = [];
       await change(async report => {
-        for (const { playlist, trackIds } of songs) {
-          report(`Adding songs to ${playlist.name}`);
-          await fileSongs(spotify, playlist, trackIds, done => filed.push(done));
+        try {
+          for (const { playlist, trackIds } of songs) {
+            report(`Adding songs to ${playlist.name}`);
+            await fileSongs(spotify, playlist, trackIds, done => filed.push(done));
+          }
+        } finally {
+          // Filing reads a playlist again when it changed in Spotify, and that can bring in new songs.
+          await lookUpNewSongs();
         }
         return { filed };
       }, { filed });
