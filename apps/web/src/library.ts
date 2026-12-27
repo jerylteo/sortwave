@@ -33,6 +33,7 @@ export const SOURCE_LABELS: Record<Source, string> = {
 const GUESSES: Source[] = ['album', 'artist', 'inferred', 'name'];
 export const isGuess = (source: Source) => GUESSES.includes(source);
 
+/** Leaves out stored songs that are in no list any more, because those are only deleted at the next refresh. */
 export function buildSongs(tracks: SpotifyTrack[], liked: Liked[], items: PlaylistItem[], genres: GenreRow[], overrides: Override[]): Song[] {
   const likedAt = new Map(liked.map(l => [l.trackId, l.addedAt]));
   const rows = new Map(genres.map(g => [g.trackId, g]));
@@ -43,7 +44,7 @@ export function buildSongs(tracks: SpotifyTrack[], liked: Liked[], items: Playli
     if (item.addedAt >= (added.get(item.playlistId) ?? '')) added.set(item.playlistId, item.addedAt);
     playlists.set(item.trackId, added);
   }
-  return tracks.map(track => {
+  return tracks.filter(t => likedAt.has(t.id) || playlists.has(t.id)).map(track => {
     const row = rows.get(track.id);
     const addedTo = playlists.get(track.id) ?? new Map<string, string>();
     const own = yours.get(overrideKey(track));
@@ -82,6 +83,10 @@ function matchesGenre(song: Song, pick: GenrePick): boolean {
   if (pick.kind === 'group') return groupName(song) === pick.id;
   return pick.kind === 'exact' ? song.genre === pick.id : !!song.genre && isWithin(song.genre, pick.id);
 }
+
+/** Drops the filter on a playlist that was removed. */
+export const withoutGonePlace = (f: Filters, playlists: { id: string }[]): Filters =>
+  !f.place || f.place === 'liked' || playlists.some(p => p.id === f.place) ? f : { ...f, place: '' };
 
 /** Pass skip to leave one filter out, so that a chart does not filter itself. */
 export function filterSongs(songs: Song[], f: Filters, ...skip: (keyof Filters)[]): Song[] {

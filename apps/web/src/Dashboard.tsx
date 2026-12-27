@@ -6,7 +6,7 @@ import { Brand } from './App.tsx';
 import { Backdrop } from './Backdrop.tsx';
 import { db, DEMO, logOut, type Playlist, type Settings } from './db.ts';
 import { newLikes } from './inbox.ts';
-import { buildSongs, familyColor, NO_FILTERS, pickFamily, type Filters, type Song } from './library.ts';
+import { buildSongs, familyColor, NO_FILTERS, pickFamily, withoutGonePlace, type Filters, type Song } from './library.ts';
 import { LibraryPage } from './LibraryPage.tsx';
 import { MixPage } from './MixPage.tsx';
 import { NewLikesPage } from './NewLikesPage.tsx';
@@ -52,9 +52,10 @@ export function Dashboard({ settings }: { settings: Partial<Settings> }) {
   const writes = useWrites(settings);
   const [page, detail] = usePage();
   const [showLog, setShowLog] = useState(false);
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const [chosen, setFilters] = useState(NO_FILTERS);
   const [moving, setMoving] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
   const playlists = useLiveQuery(() => db.playlists.toArray(), []) ?? NO_PLAYLISTS;
+  const filters = useMemo(() => withoutGonePlace(chosen, playlists), [chosen, playlists]);
   const songs = useLiveQuery(async () => buildSongs(...await db.transaction('r', [db.tracks, db.liked, db.playlistItems, db.genres, db.overrides], () =>
     Promise.all([db.tracks.toArray(), db.liked.toArray(), db.playlistItems.toArray(), db.genres.toArray(), db.overrides.toArray()]))), []);
   useEffect(() => { scrollTo(0, 0); }, [page]);
