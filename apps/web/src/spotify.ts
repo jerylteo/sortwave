@@ -1,6 +1,7 @@
 import { canWrite, READ_SCOPES, Session, SpotifyClient, startLogin, WRITE_SCOPES, type PendingLogin } from '@sortwave/spotify';
 import { DEMO, getSetting, saveSettings } from './db.ts';
 import { DemoSpotify } from './demo.ts';
+import { clearSessionState } from './useSessionState.ts';
 
 const PENDING = 'sortwave-login';
 export const redirectUri = () => new URL(`${import.meta.env.BASE_URL}callback/`, location.origin).href;
@@ -13,7 +14,10 @@ const session = new Session({
   saveRefreshToken: refreshToken => saveSettings({ refreshToken }),
 });
 export const spotify = DEMO ? new DemoSpotify() : new SpotifyClient(session);
-export const forgetSession = () => session.forgetAccessToken();
+export function forgetSession(): void {
+  session.forgetAccessToken();
+  clearSessionState();
+}
 
 /** Asks to change playlists when write is set, or when the user allowed it before. */
 export async function goToLogin(clientId: string, { write = false } = {}): Promise<void> {

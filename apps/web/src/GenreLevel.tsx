@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, type CSSProperties } from 'react';
-import { number, songCount } from './format.ts';
+import { number } from './format.ts';
 import { canOpen, keyOf, levelOf, pickLabel, samePick } from './genreTree.ts';
 import { familyColor, pickFamily, type GenrePick, type Song } from './library.ts';
 
@@ -23,9 +23,8 @@ export const GenreLevel = memo(function GenreLevel({ songs, picked, onPick }: Pr
     <div className="ranks">{branches.map(({ pick, songs: inside }) => {
       const opens = canOpen(inside, pick);
       return <button key={keyOf(pick)} aria-pressed={samePick(picked, pick)} onClick={() => onPick(pick)}
-        aria-label={`${pickLabel(pick)}, ${songCount(inside.length)}${opens ? ', has subgenres' : ''}`}
         style={{ '--c': familyColor(pickFamily(pick)), '--share': inside.length / biggest } as CSSProperties}>
-        <span>{pickLabel(pick)}</span><span className="count">{number(inside.length)}{opens && <span aria-hidden="true"> ›</span>}</span><span className="meter" />
+        <span>{pickLabel(pick)}</span><span className="count">{number(inside.length)}<span className="sr-only"> {inside.length === 1 ? 'song' : 'songs'}{opens && ', has subgenres'}</span>{opens && <span aria-hidden="true"> ›</span>}</span><span className="meter" />
       </button>;
     })}</div>
   </div>;

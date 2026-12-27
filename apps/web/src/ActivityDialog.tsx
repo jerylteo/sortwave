@@ -8,7 +8,7 @@ import { SpotifyLink } from './SpotifyLink.tsx';
 const SONGS_SHOWN = 100;
 const time = (at: number) => new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-/** What Sortwave changed in Spotify, newest first, with the songs of each change. */
+/** What the user changed with Sortwave, newest first, with the songs of each change. */
 export function ActivityDialog({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const entries = useLiveQuery(() => db.activity.orderBy('id').reverse().toArray(), []);

@@ -1,8 +1,24 @@
 import { useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { exportCorrections, importCorrections, undoImport, type Imported } from './corrections.ts';
-import { db } from './db.ts';
+import { db, saveSettings } from './db.ts';
 import { number, songCount } from './format.ts';
+
+async function downloadCorrections() {
+  const url = URL.createObjectURL(new Blob([await exportCorrections()], { type: 'application/json' }));
+  Object.assign(document.createElement('a'), { href: url, download: `sortwave-genres-${new Date().toISOString().slice(0, 10)}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  await saveSettings({ unsavedGenres: 0 });
+}
+
+const REMIND_AFTER = 20;
+
+/** Asks for an export now and then, because the browser holds the only copy. */
+export function ExportReminder({ unsaved = 0 }: { unsaved?: number }) {
+  if (unsaved < REMIND_AFTER) return null;
+  return <div className="notice"><span>You changed {number(unsaved)} genres since your last export. Only this browser has them, and Safari can delete them after 7 days without a visit.</span>
+    <span className="actions"><button className="btn" onClick={downloadCorrections}>Export</button><button className="btn alt" onClick={() => saveSettings({ unsavedGenres: 0 })}>Not now</button></span></div>;
+}
 
 /** Moves the genres that the user set to another browser, through a file. */
 export function CorrectionsBar() {
@@ -10,11 +26,6 @@ export function CorrectionsBar() {
   const [imported, setImported] = useState<Imported | null>(null);
   const [error, setError] = useState('');
 
-  async function save() {
-    const url = URL.createObjectURL(new Blob([await exportCorrections()], { type: 'application/json' }));
-    Object.assign(document.createElement('a'), { href: url, download: `sortwave-genres-${new Date().toISOString().slice(0, 10)}.json` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  }
   async function load(event: ChangeEvent<HTMLInputElement>) {
     const input = event.target, file = input.files?.[0];
     if (!file) return;
@@ -32,7 +43,7 @@ export function CorrectionsBar() {
   return <>
     <div className="bar start corrections">
       <span>{count ? `You set the genre of ${songCount(count)}.` : 'You have not set any genres yet.'}</span>
-      <button className="btn alt" disabled={!count} onClick={save}>Export</button>
+      <button className="btn alt" disabled={!count} onClick={downloadCorrections}>Export</button>
       <label className="btn alt">Import<input type="file" accept=".json,application/json" className="hidden-input" onChange={load} /></label>
     </div>
     {error && <div className="notice" role="alert"><span>{error}</span></div>}

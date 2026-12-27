@@ -10,6 +10,8 @@ See your Spotify liked songs and playlists by genre.
 
 - **Charts your library** by genre, release year, playlist and the country of the artist.
 - **Splits a mixed playlist** into new private playlists by genre. The original stays as it is.
+- **Adds to an earlier split** when the playlist has new songs, so you do not start over.
+- **Suggests songs** from your own library that would fit a playlist.
 - **Files new likes** into the playlist that fits their genre.
 - **Shows how each genre was found**, so you can tell a fact from a guess, and lets you change it.
 

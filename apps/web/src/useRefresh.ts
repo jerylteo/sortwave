@@ -1,29 +1,47 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LoginNeededError } from '@sortwave/spotify';
+import { LoginNeededError, LoginRefusedError, SpotifyError } from '@sortwave/spotify';
 import { DEMO } from './db.ts';
-import { lookUpGenres } from './genres.ts';
+import { findInFile, lookUpGenres } from './genres.ts';
 import { spotify } from './spotify.ts';
-import { syncLibrary } from './sync.ts';
+import { syncLibrary, type Report } from './sync.ts';
 
-export interface Refresh { busy: boolean; message: string; error: string; loginNeeded: boolean; run: () => void }
+/** What the user can do about an error. */
+export type Problem = 'login' | 'refused' | 'offline' | 'other';
+interface State {
+  busy: boolean;
+  message: string;
+  /** From 0 to 1, or null when it is not known. */
+  done: number | null;
+  error: string;
+  problem: Problem | null;
+}
+export interface Refresh extends State { run: () => void }
+
+function problemOf(error: unknown): Problem {
+  if (error instanceof LoginNeededError) return 'login';
+  if (error instanceof LoginRefusedError || (error instanceof SpotifyError && error.status === 403)) return 'refused';
+  return error instanceof TypeError ? 'offline' : 'other';
+}
+const textOf = (error: unknown) => error instanceof TypeError ? 'No connection to Spotify.' : error instanceof Error ? error.message : String(error);
+
+const IDLE: State = { busy: false, message: '', done: null, error: '', problem: null };
 
 /** Syncs when the page opens and when run is called. Only one tab syncs at a time. */
 export function useRefresh(): Refresh {
-  const [state, setState] = useState({ busy: false, message: '', error: '', loginNeeded: false });
+  const [state, setState] = useState<State>({ ...IDLE, busy: !DEMO });
   const run = useCallback(() => {
     if (DEMO) return;
     void navigator.locks.request('sortwave-sync', { ifAvailable: true }, async lock => {
-      if (!lock) return;
-      const report = (message: string) => setState({ busy: true, message, error: '', loginNeeded: false });
+      if (!lock) return setState(IDLE);
+      const report: Report = (message, done) => setState({ ...IDLE, busy: true, message, done: done ?? null });
       report('Connecting to Spotify');
       const errors: unknown[] = [];
       await syncLibrary(spotify, report).catch(e => errors.push(e));
-      report('Looking up genres. The first time, and once a month, this downloads 32 MB.');
-      await lookUpGenres().catch(e => errors.push(e));
-      setState({
-        busy: false, message: '', loginNeeded: errors.some(e => e instanceof LoginNeededError),
-        error: errors.map(e => e instanceof TypeError ? 'No connection to Spotify.' : e instanceof Error ? e.message : String(e)).join(' '),
-      });
+      report('Looking up genres');
+      await lookUpGenres(findInFile(share => share < 1 ? report('Downloading the genre file. It is about 30 MB, and only needed again when the genres change.', share) : report('Looking up genres')))
+        .catch(e => errors.push(e));
+      const problems = errors.map(problemOf);
+      setState({ ...IDLE, error: errors.map(textOf).join(' '), problem: problems.find(p => p === 'login') ?? problems[0] ?? null });
     });
   }, []);
   useEffect(run, [run]);

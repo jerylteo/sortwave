@@ -1,6 +1,7 @@
 import { branchesOf, keyOf, levelOf, pickName, type Branch } from './genreTree.ts';
 import { familyName, filterSongs, NO_FILTERS, type GenrePick, type Song, type Source } from './library.ts';
-import type { NewPlaylist } from './writes.ts';
+import type { Playlist, Split } from './db.ts';
+import { freeName, type NewPlaylist } from './writes.ts';
 
 export interface Channel {
   key: string;
@@ -62,9 +63,35 @@ export function countOn(card: Card, choices: SplitChoices): { on: number; of: nu
 export const switchAll = (channels: Channel[], on: boolean, choices: SplitChoices): SplitChoices =>
   ({ ...choices, switched: { ...choices.switched, ...Object.fromEntries(channels.map(c => [c.key, on])) } });
 
-export function planSplit(source: string, channels: Channel[], choices: SplitChoices): NewPlaylist[] {
+export function planSplit(source: { id: string; name: string }, channels: Channel[], choices: SplitChoices): NewPlaylist[] {
   return channels.filter(c => isOn(c, choices)).map(c => ({
-    name: `${source}: ${pickName(c.pick!)}`,
+    name: `${source.name}: ${pickName(c.pick!)}`,
+    splitKey: `${source.id}|${c.key}`,
     trackIds: c.songs.filter(s => goesIn(s, choices)).map(s => s.track.id),
   }));
+}
+
+export interface SplitPlan {
+  create: NewPlaylist[];
+  /** Playlists from an earlier split, with the songs they do not have yet. That can be none. */
+  update: { playlist: Playlist; trackIds: string[] }[];
+}
+
+/** Finds the playlists that an earlier split made: by the stored link, or by name when there is none, such as after logging out. */
+export function matchEarlier(plan: NewPlaylist[], links: Split[], own: Playlist[], songs: Song[]): SplitPlan {
+  const linked = new Map(links.map(l => [l.key, l.playlistId]));
+  const has = new Map(songs.map(s => [s.track.id, new Set(s.playlistIds)]));
+  const used = new Set<string>();
+  const result: SplitPlan = { create: [], update: [] };
+  for (const item of plan) {
+    const free = own.filter(p => !used.has(p.id));
+    const playlist = free.find(p => p.id === linked.get(item.splitKey!)) ?? free.find(p => p.name === freeName(item.name, new Set()));
+    if (!playlist) {
+      result.create.push(item);
+      continue;
+    }
+    used.add(playlist.id);
+    result.update.push({ playlist, trackIds: item.trackIds.filter(id => !has.get(id)?.has(playlist.id)) });
+  }
+  return result;
 }

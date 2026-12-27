@@ -26,7 +26,7 @@ export function NewLikesPage({ songs, playlists, inbox, notices, writes }: PageP
   }
 
   return <>
-    <section className="short-hero filing"><div className="wrap"><div className="hero-text">
+    <section className="short-hero"><div className="wrap"><div className="hero-text">
       <h1>{inbox.length ? `File ${inbox.length} new ${inbox.length === 1 ? 'like' : 'likes'}` : 'All new likes are filed'}</h1>
       <p>These are recent likes that are in none of your own playlists. Each one suggests the playlist that already leans towards its genre.</p>{notices}
     </div></div><div id="horizon" /></section>

@@ -7,6 +7,7 @@ import { db, type Playlist, type Settings } from './db.ts';
 import { fileSongs, undoFiling, type Filed } from './filing.ts';
 import { lookUpNewSongs } from './genres.ts';
 import { goToLogin, spotify } from './spotify.ts';
+import type { SplitPlan } from './split.ts';
 import { planPlaylists, runWrites, type NewPlaylist } from './writes.ts';
 
 interface State {
@@ -14,7 +15,7 @@ interface State {
   message: string;
   error: string;
   loginNeeded: boolean;
-  /** Playlists created just now. */
+  /** Playlists created just now, which undo removes. */
   created: Playlist[];
   /** The playlist removed just now, which undo brings back. */
   removed: Removed | null;
@@ -32,6 +33,8 @@ export interface Writes extends State {
   allow: () => Promise<void>;
   owns: (playlist: Playlist) => boolean;
   create: (playlists: NewPlaylist[]) => Promise<void>;
+  /** Creates playlists and adds to the ones from an earlier split. */
+  split: (plan: SplitPlan) => Promise<void>;
   resume: () => Promise<void>;
   discard: () => Promise<void>;
   rename: (playlist: Playlist, name: string) => Promise<void>;
@@ -70,12 +73,36 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
     await change(async report => ({ created: await runWrites(spotify, report) }));
   }
 
+  /** Collects what worked in filed, so that undo also works after a failure. */
+  async function addTo(songs: Filed[], filed: Filed[], report: (message: string) => void) {
+    try {
+      for (const { playlist, trackIds } of songs.filter(s => s.trackIds.length)) {
+        report(`Adding songs to ${playlist.name}`);
+        await fileSongs(spotify, playlist, trackIds, done => filed.push(done));
+      }
+    } finally {
+      // Filing reads a playlist again when it changed in Spotify, and that can bring in new songs.
+      await lookUpNewSongs();
+    }
+  }
+
   return {
     ...state, waiting, allowed, allow, resume,
     owns: playlist => playlist.ownerId === userId,
     async create(playlists) {
       await planPlaylists(playlists);
       await resume();
+    },
+    async split({ create, update }) {
+      // Only new playlists are stored to go on after the login.
+      if (!allowed && update.length) return allow();
+      await planPlaylists(create);
+      if (!update.some(u => u.trackIds.length)) return resume();
+      const filed: Filed[] = [];
+      await change(async report => {
+        await addTo(update, filed, report);
+        return { filed, created: await runWrites(spotify, report) };
+      }, { filed });
     },
     async discard() {
       await db.writeJobs.clear();
@@ -94,15 +121,7 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
       if (!allowed) return allow();
       const filed: Filed[] = [];
       await change(async report => {
-        try {
-          for (const { playlist, trackIds } of songs) {
-            report(`Adding songs to ${playlist.name}`);
-            await fileSongs(spotify, playlist, trackIds, done => filed.push(done));
-          }
-        } finally {
-          // Filing reads a playlist again when it changed in Spotify, and that can bring in new songs.
-          await lookUpNewSongs();
-        }
+        await addTo(songs, filed, report);
         return { filed };
       }, { filed });
     },
@@ -111,22 +130,30 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
       setState({ ...IDLE, skipped: track });
     },
     undo: async () => {
-      const { removed, filed, skipped } = state;
+      const { removed, skipped } = state;
       if (skipped) {
         await setSkipped(skipped.id, false);
         return setState(IDLE);
       }
+      // What is undone leaves these lists, so that a failed undo can go on.
+      const created = [...state.created], filed = [...state.filed];
       await change(async report => {
         if (removed) {
           report(`Bringing back ${removed.playlist.name}`);
           await undoRemove(spotify, removed);
         }
-        for (const part of filed) {
-          report(`Taking songs out of ${part.playlist.name}`);
-          await undoFiling(spotify, part);
+        while (created.length) {
+          report(`Removing ${created[0]!.name}`);
+          await remove(spotify, created[0]!);
+          created.shift();
+        }
+        while (filed.length) {
+          report(`Taking songs out of ${filed[0]!.playlist.name}`);
+          await undoFiling(spotify, filed[0]!);
+          filed.shift();
         }
         return {};
-      }, { removed, filed });
+      }, { removed, created, filed });
     },
     dismiss: () => setState(IDLE),
   };

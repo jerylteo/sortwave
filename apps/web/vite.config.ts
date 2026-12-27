@@ -1,4 +1,6 @@
 import react from '@vitejs/plugin-react';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -29,11 +31,39 @@ const contentSecurityPolicy: Plugin = {
   transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' }],
 };
 
+/**
+ * Writes genres.json with the version and size of the genre file. The version comes from its content,
+ * because the ETag of GitHub Pages changes with every publish, and then everyone would download the file again.
+ */
+const genreVersion = (): Plugin => {
+  const describe = () => {
+    const path = page('public/genres.bin');
+    if (!existsSync(path)) return null;
+    const file = readFileSync(path);
+    return JSON.stringify({ version: createHash('sha256').update(file).digest('hex').slice(0, 16), size: file.length });
+  };
+  return {
+    name: 'genre-version',
+    configureServer(server) {
+      server.middlewares.use('/genres.json', (_, response) => {
+        const json = describe();
+        response.statusCode = json ? 200 : 404;
+        response.setHeader('Content-Type', 'application/json');
+        response.end(json ?? '{}');
+      });
+    },
+    generateBundle() {
+      const source = describe();
+      if (source) this.emitFile({ type: 'asset', fileName: 'genres.json', source });
+    },
+  };
+};
+
 const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
-  plugins: [react(), linkPreview, contentSecurityPolicy],
+  plugins: [react(), linkPreview, contentSecurityPolicy, genreVersion()],
   // Spotify accepts http only for 127.0.0.1, not for localhost.
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
   preview: { host: '127.0.0.1', port: 5173, strictPort: true },

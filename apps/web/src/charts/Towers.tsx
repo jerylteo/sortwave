@@ -47,10 +47,10 @@ export function Towers({ songs, picked, onPick, text }: Props) {
       <div className="towers" ref={row}>{towers.map(({ id, count }, i) => {
         const share = `${percent(count, known)} of songs with a genre`;
         return <button key={id} className="tower" onClick={() => onPick({ kind: 'family', id })}
-          aria-pressed={picked?.kind === 'family' && picked.id === id} aria-label={`${id}, ${songCount(count)}, ${share}`}
+          aria-pressed={picked?.kind === 'family' && picked.id === id} 
           data-faded={isFaded(picked, { family: id })} data-tip={tip(songCount(count), id, share)}
           style={{ '--c': familyColor(id), '--lights': Math.ceil(count / unit), '--order': i } as CSSProperties}>
-          <span className="tower-count">{count}</span><i /><span className="tower-name">{id}</span>
+          <span className="tower-count">{count}<span className="sr-only"> {count === 1 ? 'song' : 'songs'}, </span></span><i /><span className="tower-name">{id}<span className="sr-only">, {share}</span></span>
         </button>;
       })}</div>
     </div></div>

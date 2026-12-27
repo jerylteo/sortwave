@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { allGenres, families, findGenres, genreLabel, groupOf, mainGenre, resolveHit, wantedFor, genresAbove, hasSubgenres, isWithin, resolveCountries } from './index.ts';
+import { allGenres, families, findGenres, genreLabel, groupOf, mainGenre, resolveHit, wantedFor, genresAbove, hasSubgenres, isWithin, matchGenre, resolveCountries, suggestGenres } from './index.ts';
 
 const ARTIST = '0123456789012345678901';
 const FILE = [
@@ -63,4 +63,13 @@ test('every group belongs to one family', () => {
 
 test('writes genre names for people', () => {
   expect(['uk garage', 'edm', 'contemporary r&b', 'k-pop', 'deep house'].map(genreLabel)).toEqual(['UK garage', 'EDM', 'Contemporary R&B', 'K-pop', 'Deep house']);
+});
+
+test('finds a genre however it is written, and suggests close ones', () => {
+  expect(['Synth wave', 'synth-wave', 'Drum & Bass', 'drum n bass', 'dnb', 'RnB', 'HipHop', 'k pop'].map(matchGenre))
+    .toEqual(['synthwave', 'synthwave', 'drum and bass', 'drum and bass', 'drum and bass', 'r&b', 'hip hop', 'k-pop']);
+  expect(matchGenre('sinthwave')).toBeNull();
+  expect(suggestGenres('sinthwave')[0]).toBe('synthwave');
+  expect(suggestGenres('tecno')[0]).toBe('techno');
+  expect(suggestGenres('qqqqqq')).toEqual([]);
 });

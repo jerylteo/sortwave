@@ -1,13 +1,18 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Strip } from './charts/MixedPlaylists.tsx';
+import { db, type Playlist, type Split } from './db.ts';
 import type { PageProps } from './Dashboard.tsx';
 import { number, songCount } from './format.ts';
 import { canOpen, keyOf, pathTo, pickLabel, samePick } from './genreTree.ts';
 import { addedAt, familyColor, filterSongs, inkOn, isGuess, newestFirst, NO_FILTERS, pickFamily, type GenrePick, type Song } from './library.ts';
 import { PlaylistDialog } from './PlaylistDialog.tsx';
+import { FitsPanel } from './FitsPanel.tsx';
 import { SongTable } from './SongTable.tsx';
-import { cardsOf, channelsOf, countOn, goesIn, isWeak, planSplit, switchAll, type Card, type Channel, type SplitChoices } from './split.ts';
+import { cardsOf, channelsOf, countOn, goesIn, isWeak, planSplit, switchAll, matchEarlier, type Card, type Channel, type SplitChoices } from './split.ts';
+import { useSessionState } from './useSessionState.ts';
 import type { Writes } from './useWrites.ts';
+import type { NewPlaylist } from './writes.ts';
 
 const LIGHTS = 20;
 const LIKED = 'liked';
@@ -40,7 +45,8 @@ export function PlaylistsPage({ songs, playlists, notices, writes, detail }: Pag
           {writes.owns(source.playlist) && <button className="btn alt" disabled={writes.busy} onClick={() => setDialog('rename')}>Rename</button>}
           <button className="btn alt" disabled={writes.busy} onClick={() => setDialog('remove')}>Remove</button>
         </div>}
-        {source.songs.length ? <MixingDesk key={source.id} place={source.id} name={source.name} songs={source.songs} writes={writes} />
+        {source.playlist && writes.owns(source.playlist) && <FitsPanel key={`fits ${source.id}`} playlist={source.playlist} songs={songs} writes={writes} />}
+        {source.songs.length ? <MixingDesk key={source.id} place={source.id} name={source.name} songs={source.songs} playlists={playlists} writes={writes} />
           : <section className="panel"><h2>{source.name}</h2><p>{source.playlist?.unreadable ? 'Spotify does not let Sortwave read the songs of this playlist.' : 'There are no songs here to split.'}</p></section>}
       </div>
       {dialog && source.playlist && <PlaylistDialog action={dialog} playlist={source.playlist} writes={writes} onClose={() => setDialog(null)} />}
@@ -48,12 +54,28 @@ export function PlaylistsPage({ songs, playlists, notices, writes, detail }: Pag
   </>;
 }
 
+const NO_LINKS: Split[] = [];
+const playlistCount = (n: number) => `${number(n)} ${n === 1 ? 'playlist' : 'playlists'}`;
 const nameOf = ({ pick }: Channel) => pick ? pickLabel(pick) : 'Not sorted';
 
-function MixingDesk({ place, name, songs, writes }: { place: string; name: string; songs: Song[]; writes: Writes }) {
-  const [choices, setChoices] = useState<SplitChoices>({ switched: {}, leftOut: new Set(), includeWeak: false });
+interface StoredSplit {
+  switched: Record<string, boolean>;
+  leftOut: string[];
+  includeWeak: boolean;
   /** Genres that become one playlist for each subgenre. */
-  const [opened, setOpened] = useState<GenrePick[]>([]);
+  opened: GenrePick[];
+  /** Makes new playlists even when an earlier split made them before. */
+  newCopies: boolean;
+}
+const NEW_SPLIT: StoredSplit = { switched: {}, leftOut: [], includeWeak: false, opened: [], newCopies: false };
+
+function MixingDesk({ place, name, songs, playlists, writes }: { place: string; name: string; songs: Song[]; playlists: Playlist[]; writes: Writes }) {
+  const [stored, setStored] = useSessionState(`split ${place}`, NEW_SPLIT);
+  const { opened, newCopies } = stored;
+  const choices = useMemo((): SplitChoices => ({ ...stored, leftOut: new Set(stored.leftOut) }), [stored]);
+  const setChoices = ({ switched, leftOut, includeWeak }: SplitChoices, nowOpened = opened) =>
+    setStored({ ...stored, switched, includeWeak, leftOut: [...leftOut], opened: nowOpened });
+  const links = useLiveQuery(() => db.splits.toArray(), []) ?? NO_LINKS;
   /** The genres the user went into, the current one last. */
   const [trail, setTrail] = useState<GenrePick[]>([]);
   const [focus, setFocus] = useState('');
@@ -62,7 +84,11 @@ function MixingDesk({ place, name, songs, writes }: { place: string; name: strin
   const here = trail.at(-1) ?? null;
   const cards = useMemo(() => cardsOf(songs, here, opened), [songs, here, opened]);
   const channels = useMemo(() => channelsOf(songs, opened), [songs, opened]);
-  const plan = planSplit(name, channels, choices);
+  const plan = planSplit({ id: place, name }, channels, choices);
+  const earlier = matchEarlier(plan, links, playlists.filter(p => p.id !== place && writes.owns(p)), songs);
+  const { create, update } = newCopies ? { create: plan, update: [] } : earlier;
+  const updating = update.filter(u => u.trackIds.length);
+  const nothingToDo = !create.length && !updating.length;
   const planned = new Set(plan.flatMap(p => p.trackIds));
   const guesses = songs.filter(s => planned.has(s.track.id) && isGuess(s.source)).length;
   const weak = songs.filter(s => s.group && isWeak(s)).length;
@@ -81,16 +107,14 @@ function MixingDesk({ place, name, songs, writes }: { place: string; name: strin
     const pick = card.pick!;
     if (!isOpened(pick)) {
       const next = [...opened, pick];
-      setOpened(next);
       // A genre that was off stays off. Otherwise its small subgenres start off, as everywhere.
-      if (!countOn(card, choices).on) setChoices(switchAll(cardsOf(songs, pick, next).flatMap(c => c.channels), false, choices));
+      setChoices(countOn(card, choices).on ? choices : switchAll(cardsOf(songs, pick, next).flatMap(c => c.channels), false, choices), next);
     }
     goTo([...trail, pick]);
   }
   function putBackTogether(pick: GenrePick) {
     const on = cards.some(c => countOn(c, choices).on);
-    setOpened(opened.filter(o => !pathTo(o).some(step => samePick(step, pick))));
-    setChoices({ ...choices, switched: { ...choices.switched, [keyOf(pick)]: on } });
+    setChoices({ ...choices, switched: { ...choices.switched, [keyOf(pick)]: on } }, opened.filter(o => !pathTo(o).some(step => samePick(step, pick))));
     goTo(trail.slice(0, -1));
   }
   const isOpened = (pick: GenrePick) => opened.some(o => samePick(o, pick));
@@ -103,10 +127,6 @@ function MixingDesk({ place, name, songs, writes }: { place: string; name: strin
     setFocus(key);
     songList.current?.scrollIntoView();
     songList.current?.focus({ preventScroll: true });
-  }
-  function split() {
-    scrollTo(0, 0); // the progress shows at the top
-    void writes.create(plan);
   }
 
   return <section className="panel" aria-labelledby="desk-title">
@@ -134,17 +154,19 @@ function MixingDesk({ place, name, songs, writes }: { place: string; name: strin
         <span className="channel-meter" aria-hidden="true"><i /></span>
         <span className="channel-name">{label}</span>
         {pick
-          ? <button className="switch" aria-pressed={allOn || (on > 0 && 'mixed')} disabled={!of} aria-label={`${opens ? 'All of ' : ''}${label}`}
-            onClick={() => setChoices(switchAll(card.channels, !allOn, choices))}>{!opens ? allOn ? 'On' : 'Off' : allOn ? 'All on' : on ? `${on} of ${of} on` : 'All off'}</button>
+          ? <button className="switch" aria-pressed={allOn || (on > 0 && 'mixed')} disabled={!of} onClick={() => setChoices(switchAll(card.channels, !allOn, choices))}><span className="sr-only">{label}: </span>{!opens ? allOn ? 'On' : 'Off' : allOn ? 'All on' : on ? `${on} of ${of} on` : 'All off'}</button>
           : <span className="switch dim">Stays put</span>}
-        {opens && <button className="btn" onClick={() => splitFurther(card)} aria-label={isOpened(pick) ? `See the subgenres of ${label}` : `Split ${label} further`}>{isOpened(pick) ? 'Subgenres' : 'Split further'}</button>}
-        <button className="link" onClick={() => seeSongs(key)} aria-label={`See the songs in ${label}`}>See songs</button>
+        {opens && <button className="btn" onClick={() => splitFurther(card)} ><span>{isOpened(pick) ? 'Subgenres' : 'Split further'}</span><span className="sr-only">: {label}</span></button>}
+        <button className="link" onClick={() => seeSongs(key)} >See songs<span className="sr-only">: {label}</span></button>
       </div>;
     })}</div>
+    {earlier.update.length > 0 && <label className="check"><input type="checkbox" checked={!newCopies} onChange={e => setStored({ ...stored, newCopies: !e.target.checked })} />
+      <span>Add new songs to the {playlistCount(earlier.update.length)} you already have from this split, instead of making new copies</span></label>}
+    <p className="dim">{plan.length ? `${here ? 'The count below is for all genres, not only the ones shown here. ' : ''}${guesses ? `${number(guesses)} of the songs use a guessed genre. ` : ''}${name} keeps all ${songCount(songs.length)}.` : 'Nothing changes until you create.'}</p>
     <div className="master">
-      <div><b role="status">{plan.length ? `${songCount(planned.size)} go into ${plan.length} new ${plan.length === 1 ? 'playlist' : 'playlists'}` : 'Switch on at least one genre'}</b>
-        <p className="dim">{plan.length ? `${here ? 'This counts all genres, not only the ones shown here. ' : ''}${guesses ? `${number(guesses)} of them use a guessed genre. ` : ''}${name} keeps all ${songCount(songs.length)}.` : 'Nothing changes until you create.'}</p></div>
-      <button className="btn" disabled={!plan.length || writes.busy || writes.waiting > 0} onClick={split}>{plan.length > 1 ? `Create ${plan.length} playlists` : 'Create playlist'}</button>
+      <b role="status">{summary(plan, create, updating)}</b>
+      <button className="btn" disabled={nothingToDo || writes.busy || writes.waiting > 0} onClick={() => writes.split({ create, update: updating })}>
+        {updating.length && !writes.allowed ? 'Allow changes in Spotify' : buttonLabel(create.length, updating.length)}</button>
     </div>
     <div className="bar">
       <h3 ref={songList} tabIndex={-1} className="song-list-title">{focused ? nameOf(focused) : 'All songs'}: {songCount((focused?.songs ?? songs).length)}</h3>
@@ -154,9 +176,24 @@ function MixingDesk({ place, name, songs, writes }: { place: string; name: strin
       if (!song.group) return null;
       if (!choices.includeWeak && isWeak(song)) return <span className="dim" data-tip="Its genre is a weak guess. Confirm it to put it in the split.">Stays out</span>;
       const out = choices.leftOut.has(song.track.id);
-      return <button className="btn alt" aria-pressed={out} aria-label={`Leave out ${song.track.name}`} onClick={() => leaveOut(song)}>{out ? 'Put back' : 'Leave out'}</button>;
+      return <button className="btn alt" aria-label={`${out ? 'Put back' : 'Leave out'} ${song.track.name}`} onClick={() => leaveOut(song)}>{out ? 'Put back' : 'Leave out'}</button>;
     }} />
   </section>;
+}
+
+function summary(plan: NewPlaylist[], create: NewPlaylist[], update: { trackIds: string[] }[]): string {
+  if (!plan.length) return 'Switch on at least one genre';
+  const count = (list: { trackIds: string[] }[]) => songCount(new Set(list.flatMap(p => p.trackIds)).size);
+  const parts = [
+    update.length && `${count(update)} to add to ${playlistCount(update.length)}`,
+    create.length && `${count(create)} for ${create.length} new ${create.length === 1 ? 'playlist' : 'playlists'}`,
+  ].filter(Boolean);
+  return parts.join(', ') || 'Your split playlists already have all these songs';
+}
+
+function buttonLabel(create: number, update: number): string {
+  if (update) return create ? `Update ${update} and create ${create}` : `Update ${playlistCount(update)}`;
+  return create > 1 ? `Create ${create} playlists` : 'Create playlist';
 }
 
 /** A song table with its own search. */

@@ -4,16 +4,16 @@ import { db, getSetting, type Playlist, type WriteJob } from './db.ts';
 
 const NAME_LIMIT = 100;
 
-export interface NewPlaylist { name: string; trackIds: string[] }
+export interface NewPlaylist { name: string; trackIds: string[]; /** Set when it comes from a split. */ splitKey?: string }
 
 /** Saves the playlists to create. Nothing goes to Spotify until runWrites. */
 export async function planPlaylists(playlists: NewPlaylist[], now = Date.now()): Promise<void> {
   const taken = new Set([...await db.playlists.toArray(), ...await db.writeJobs.toArray()].map(p => p.name));
-  const jobs: WriteJob[] = playlists.filter(p => p.trackIds.length).map(({ name, trackIds }, i) => {
+  const jobs: WriteJob[] = playlists.filter(p => p.trackIds.length).map(({ name, trackIds, splitKey }, i) => {
     const free = freeName(name, taken);
     taken.add(free);
     // One millisecond apart, so that they are created in this order.
-    return { id: crypto.randomUUID().slice(0, 8), createdAt: now + i, name: free, trackIds: [...new Set(trackIds)], started: false, playlistId: null };
+    return { id: crypto.randomUUID().slice(0, 8), createdAt: now + i, name: free, trackIds: [...new Set(trackIds)], started: false, playlistId: null, splitKey };
   });
   await db.writeJobs.bulkAdd(jobs);
 }
@@ -65,9 +65,10 @@ async function runJob(client: SpotifyClient, job: WriteJob): Promise<Playlist> {
     snapshotId, itemsSnapshotId: snapshotId, unreadable: false, total: job.trackIds.length,
   };
   const addedAt = new Date().toISOString();
-  await db.transaction('rw', db.playlists, db.playlistItems, db.writeJobs, async () => {
+  await db.transaction('rw', db.playlists, db.playlistItems, db.writeJobs, db.splits, async () => {
     await db.playlists.put(playlist);
     await db.playlistItems.bulkPut(job.trackIds.map((trackId, position) => ({ playlistId, position, trackId, addedAt })));
+    if (job.splitKey) await db.splits.put({ key: job.splitKey, playlistId });
     await db.writeJobs.delete(job.id);
   });
   await logActivity('create', playlist, job.trackIds);

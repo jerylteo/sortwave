@@ -1,7 +1,8 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { genreLabel } from '@sortwave/genre';
 import { countryLabel, dateLabel } from './format.ts';
-import { GenreDialog, setGenre } from './GenreDialog.tsx';
+import { useGenres } from './GenreChanges.tsx';
+import { GenreDialog } from './GenreDialog.tsx';
 import { SpotifyLink } from './SpotifyLink.tsx';
 import { addedAt, groupColor, isGuess, SOURCE_LABELS, type Song } from './library.ts';
 
@@ -18,10 +19,20 @@ interface Props {
 /** Songs with their genre, and buttons to confirm or change it. */
 export function SongTable({ songs, extra, playlistCell, place = '' }: Props) {
   const [editing, setEditing] = useState<Song | null>(null);
+  const body = useRef<HTMLTableSectionElement>(null);
+  const focusedRow = useRef<number | null>(null);
+  // A button can vanish with its row after a change, so keep keyboard users in the same place.
+  useEffect(() => {
+    if (focusedRow.current === null || document.activeElement !== document.body) return;
+    const rows = body.current!.rows;
+    rows[Math.min(focusedRow.current, rows.length - 1)]?.querySelector<HTMLElement>('.actions button:not(:disabled)')?.focus({ preventScroll: true });
+  });
   return <>
     <table>
-      <thead><tr><th>Song</th><th>Genre</th><th>How it was found</th>{playlistCell ? <><th aria-label="Genre actions" /><th>Playlist</th></> : <><th className="year">Year</th><th className="added">Added</th><th aria-label="Actions" /></>}</tr></thead>
-      <tbody>{songs.map(song => <SongRow key={song.track.id} song={song} playlist={playlistCell?.(song)} added={addedAt(song, place)} onEdit={() => setEditing(song)}>{extra?.(song)}</SongRow>)}</tbody>
+      <thead><tr><th>Song</th><th>Genre</th><th>How it was found</th>{playlistCell ? <><th><span className="sr-only">Genre actions</span></th><th>Playlist</th></> : <><th className="year">Year</th><th className="added">Added</th><th><span className="sr-only">Actions</span></th></>}</tr></thead>
+      <tbody ref={body}
+        onFocus={e => { focusedRow.current = e.target.closest('tr')!.sectionRowIndex; }}
+        onBlur={e => { if (e.relatedTarget || document.contains(e.target) && !e.target.matches(':disabled')) focusedRow.current = null; }}>{songs.map(song => <SongRow key={song.track.id} song={song} playlist={playlistCell?.(song)} added={addedAt(song, place)} onEdit={() => setEditing(song)}>{extra?.(song)}</SongRow>)}</tbody>
     </table>
     {editing && <GenreDialog song={editing} onClose={() => setEditing(null)} />}
   </>;
@@ -29,6 +40,7 @@ export function SongTable({ songs, extra, playlistCell, place = '' }: Props) {
 
 function SongRow({ song, playlist, added, onEdit, children }: { song: Song; playlist?: ReactNode; added: string; onEdit: () => void; children?: ReactNode }) {
   const { track, genre, group, source } = song;
+  const genres = useGenres();
   return <tr>
     <th scope="row"><SpotifyLink kind="track" id={track.id}>{track.name}</SpotifyLink>
       <span className="small dim">{track.artists.map(a => a.name).join(', ')}{song.countries.length > 0 && ` · ${song.countries.map(countryLabel).join(', ')}`}</span></th>
@@ -36,7 +48,7 @@ function SongRow({ song, playlist, added, onEdit, children }: { song: Song; play
     <td className={isGuess(source) ? 'warn' : 'dim'}>{SOURCE_LABELS[source]}</td>
     {!playlist && <><td className="count year">{track.releaseYear}</td><td className="dim added">{dateLabel(added)}</td></>}
     <td><div className="actions">
-      {genre && isGuess(source) && <button className="btn alt" onClick={() => setGenre(song, genre)} aria-label={`Confirm the genre of ${track.name}`}>Confirm</button>}
+      {genre && isGuess(source) && <button className="btn alt" onClick={() => genres.set([track], genre)} aria-label={`Confirm the genre of ${track.name}`}>Confirm</button>}
       <button className="btn alt" onClick={onEdit} aria-label={`Change the genre of ${track.name}`}>Change</button>
       {children}
     </div></td>

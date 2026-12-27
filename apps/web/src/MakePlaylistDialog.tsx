@@ -14,7 +14,6 @@ export function MakePlaylistDialog({ songs, suggestion, writes, onClose }: Props
   function create() {
     if (!name.trim()) return;
     onClose();
-    scrollTo(0, 0); // the progress shows at the top
     void writes.create([{ name, trackIds: songs.map(s => s.track.id) }]);
   }
 

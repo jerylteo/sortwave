@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Brand } from './App.tsx';
 import { SourceLinks, REPO } from './SourceLinks.tsx';
 import { goToLogin, redirectUri } from './spotify.ts';
@@ -10,6 +10,10 @@ export function Connect({ clientId = '' }: { clientId?: string }) {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const uri = redirectUri();
+  useEffect(() => {
+    document.title = 'Sortwave';
+    if (location.hash === '#connect') document.getElementById('connect')?.scrollIntoView();
+  }, []);
 
   async function submit() {
     const id = value.trim();
@@ -24,6 +28,7 @@ export function Connect({ clientId = '' }: { clientId?: string }) {
       <h1>See your Spotify library by genre</h1>
       <p>Spotify does not show the genre of a song. Sortwave looks it up for your liked songs and playlists, charts what you have, and splits mixed playlists into new ones by genre.</p>
       <div className="bar start"><a className="btn" href="?demo">Try the demo</a><a className="btn alt" href="#connect">Connect your Spotify</a></div>
+      <p className="dim">The demo works for everyone. Connecting your own library needs Spotify Premium.</p>
       <a className="preview" href="?demo"><img src={`${import.meta.env.BASE_URL}preview.jpg`} width="1200" height="630" alt="The demo library in Sortwave: a tower of lights for each genre in front of a synthwave sunset" /></a>
       <ul className="facts">
         <li><b>No server.</b> Your songs and your login stay in this browser. Nobody else gets them, not even the maker of Sortwave.</li>
