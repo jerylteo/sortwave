@@ -1,5 +1,7 @@
 # Set up Sortwave
 
+Only want a look? [Try the demo](https://sortwave.jerylteo.com/?demo), which needs no login.
+
 Setting up takes about five minutes, once per person. You need Spotify Premium.
 
 Sortwave has no server and no shared login. Everyone connects it with a small Spotify app of their own, so your library never passes through anyone else.
@@ -46,6 +48,8 @@ Songs, playlists and genre changes stay in the browser you use. They do not move
 Logging out deletes the copy of your library, but keeps your genre changes. To take away access completely, also remove the app on your [Spotify account page](https://www.spotify.com/account/apps/).
 
 ## Host your own copy
+
+Browsers share storage between all sites on one address, such as `name.github.io/a` and `name.github.io/b`. If you host other sites there too, give Sortwave a domain of its own, so that they cannot read your Spotify login.
 
 1. Fork the repository. It has to be public for free GitHub Pages.
 2. In the settings of your fork, open **Pages** and set the source to **GitHub Actions**.

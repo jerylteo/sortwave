@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from './db.ts';
+import { db, DEMO } from './db.ts';
 import { songCount } from './format.ts';
+import { SpotifyLink } from './SpotifyLink.tsx';
 import type { Writes } from './useWrites.ts';
 
 const playlistCount = (n: number) => `${n} ${n === 1 ? 'playlist' : 'playlists'}`;
@@ -13,11 +14,11 @@ export function WriteNotice({ writes, onDetails }: { writes: Writes; /** Opens t
   const details = <button className="btn alt" onClick={onDetails}>Details</button>;
   if (busy) return <p role="status">{message}</p>;
   if (created.length) return <div className="notice good" role="status">
-    <span>Created {playlistCount(created.length)} in Spotify: {created.map((p, i) => <span key={p.id}>{i > 0 && ', '}<a href={`https://open.spotify.com/playlist/${p.id}`} target="_blank" rel="noreferrer">{p.name}</a></span>)}</span>
+    <span>Created {playlistCount(created.length)} {DEMO ? 'in the demo' : 'in Spotify'}: {created.map((p, i) => <span key={p.id}>{i > 0 && ', '}<SpotifyLink kind="playlist" id={p.id}>{p.name}</SpotifyLink></span>)}</span>
     <span className="actions">{details}<button className="btn alt" onClick={writes.dismiss}>Close</button></span>
   </div>;
   if (removed) return <div className="notice good" role="status">
-    <span>{error} {removed.playlist.name} is removed from your Spotify library.</span>
+    <span>{error} {removed.playlist.name} is removed from {DEMO ? 'the demo' : 'your Spotify library'}.</span>
     <span className="actions"><button className="btn" onClick={writes.undo}>Undo</button>{details}<button className="btn alt" onClick={writes.dismiss}>Close</button></span>
   </div>;
   if (filed.length) return <div className="notice good" role="status">

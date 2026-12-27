@@ -1,0 +1,32 @@
+name: Something does not work
+description: Report a bug in Sortwave
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: The [setup guide](https://github.com/jerylteo/sortwave/blob/main/docs/setup.md#when-something-goes-wrong) lists the common login problems. Please leave out your client ID, client secret and anything private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the exact text of any error.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options: [In the demo, With my own library, While logging in, On a copy I host]
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Firefox 140 on Windows
+    validations:
+      required: true

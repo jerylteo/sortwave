@@ -1,0 +1,19 @@
+name: A genre is in the wrong place
+description: A genre sits under the wrong main genre, or is missing
+labels: [genre]
+body:
+  - type: markdown
+    attributes:
+      value: Is the genre of one song wrong? That comes from MusicBrainz, so please fix the tag on [musicbrainz.org](https://musicbrainz.org). You can also change it for yourself in the library.
+  - type: input
+    id: genre
+    attributes:
+      label: Which genre?
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where is it now, and where should it be?
+    validations:
+      required: true

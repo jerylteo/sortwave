@@ -1,7 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
-import { removeOldData } from './db.ts';
+import { DEMO, removeOldData } from './db.ts';
+import { fillDemo } from './demo.ts';
 import './styles.css';
 
 if (location.hostname === 'localhost') {
@@ -10,6 +11,13 @@ if (location.hostname === 'localhost') {
 } else if (!isSecureContext) {
   location.protocol = 'https:'; // the Spotify login needs it, and GitHub Pages also answers on http
 } else {
-  await removeOldData();
-  createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+  const root = document.getElementById('root')!;
+  try {
+    await (DEMO ? fillDemo() : removeOldData());
+    createRoot(root).render(<StrictMode><App /></StrictMode>);
+  } catch (error) {
+    // Some private windows and strict privacy settings block it.
+    root.textContent = `Sortwave cannot store data in this browser, and it needs that to work. Try a normal window or another browser. (${error instanceof Error ? error.message : error})`;
+    root.className = 'wrap narrow';
+  }
 }

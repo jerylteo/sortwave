@@ -4,7 +4,7 @@ import { LOGIN_LIFETIME_MS } from '@sortwave/spotify';
 import { ActivityDialog } from './ActivityDialog.tsx';
 import { Brand } from './App.tsx';
 import { Backdrop } from './Backdrop.tsx';
-import { db, logOut, type Playlist, type Settings } from './db.ts';
+import { db, DEMO, logOut, type Playlist, type Settings } from './db.ts';
 import { newLikes } from './inbox.ts';
 import { buildSongs, familyColor, NO_FILTERS, pickFamily, type Filters, type Song } from './library.ts';
 import { LibraryPage } from './LibraryPage.tsx';
@@ -12,6 +12,7 @@ import { MixPage } from './MixPage.tsx';
 import { NewLikesPage } from './NewLikesPage.tsx';
 import { PlaylistsPage } from './PlaylistsPage.tsx';
 import { forgetSession, goToLogin } from './spotify.ts';
+import { SourceLinks } from './SourceLinks.tsx';
 import { Tooltip } from './Tooltip.tsx';
 import { useRefresh, type Refresh } from './useRefresh.ts';
 import { useWrites, type Writes } from './useWrites.ts';
@@ -75,14 +76,15 @@ export function Dashboard({ settings }: { settings: Partial<Settings> }) {
       <nav aria-label="Main">{Object.entries(PAGES).map(([id, name]) => <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}>{id === 'new' ? <span>New<span className="wide-only"> likes</span></span> : name}{id === 'new' && inbox.length > 0 && <b className="badge">{inbox.length}</b>}</a>)}</nav>
       <button className="btn alt motion" aria-pressed={moving} onClick={() => setMoving(!moving)}>Motion</button>
       <button className="btn alt wide-only" onClick={() => setShowLog(true)}>Activity</button>
-      <button className="btn alt" onClick={refresh.run} disabled={refresh.busy || writes.busy}>{refresh.busy ? 'Refreshing' : 'Refresh'}</button>
-      <button className="btn alt" disabled={refresh.busy || writes.busy} onClick={() => logOut().then(forgetSession)}>Log out</button>
+      {DEMO ? <a className="btn" href={import.meta.env.BASE_URL}>Leave demo</a> : <>
+        <button className="btn alt" onClick={refresh.run} disabled={refresh.busy || writes.busy}>{refresh.busy ? 'Refreshing' : 'Refresh'}</button>
+        <button className="btn alt" disabled={refresh.busy || writes.busy} onClick={() => logOut().then(forgetSession)}>Log out</button></>}
     </div></header>
     <main>{songs?.length ? <Page {...props} /> : <section className="short-hero"><div className="wrap"><div className="hero-text">
       <h1>Your library by genre</h1>{notices}
       {songs && !refresh.busy && !refresh.error && <p>No songs here yet. Like some songs in Spotify, then refresh.</p>}
     </div></div><div id="horizon" /></section>}</main>
-    <footer><p className="wrap dim"><button className="link" onClick={() => setShowLog(true)}>Activity</button> shows what you changed with Sortwave. Songs and playlists come from <a href="https://open.spotify.com" target="_blank" rel="noreferrer">Spotify</a>. Genres come from <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a> tags, under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 3.0</a>.</p></footer>
+    <footer><p className="wrap dim"><button className="link" onClick={() => setShowLog(true)}>Activity</button> shows what you changed with Sortwave. Songs and playlists come from <a href="https://open.spotify.com" target="_blank" rel="noreferrer">Spotify</a>. Genres come from <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a> tags, under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 3.0</a>.</p><SourceLinks /></footer>
     {showLog && <ActivityDialog onClose={() => setShowLog(false)} />}
     <Tooltip />
   </>;
@@ -92,6 +94,7 @@ function Notices({ settings, refresh, writes, hasPlaylists, onDetails }: { onDet
   const loginEnds = (settings.loggedInAt ?? Date.now()) + LOGIN_LIFETIME_MS;
   const logInAgain = <button className="btn alt" onClick={() => goToLogin(settings.clientId!)}>Log in again</button>;
   return <>
+    {DEMO && <p className="demo-note">This is a demo with made-up songs. Change anything you like: it starts over when you reload.</p>}
     <p className="dim" role="status">{refresh.message}</p>
     <div className="write-notice"><WriteNotice writes={writes} onDetails={onDetails} /></div>
     {refresh.error && <div className="notice" role="alert"><span>{refresh.error}</span>{refresh.loginNeeded && logInAgain}</div>}
