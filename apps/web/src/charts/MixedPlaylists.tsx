@@ -2,18 +2,18 @@ import { useState, type CSSProperties } from 'react';
 import { families } from '@sortwave/genre';
 import type { Playlist } from '../db.ts';
 import { percent, songCount, tip } from '../format.ts';
-import { countBy, familyColor, familyName, isFaded, mixOf, REST, type GenrePick, type Song } from '../library.ts';
+import { countBy, familyColor, familyName, isFaded, mixOf, REST, wasAdded, type GenrePick, type Song } from '../library.ts';
 
 const FIRST_SHOWN = 10;
 
-interface Props { playlists: Playlist[]; songs: Song[]; picked: GenrePick | null; onOpen: (playlistId: string) => void }
+interface Props { playlists: Playlist[]; songs: Song[]; /** The added filter, for the date added to each playlist. */ added: string; picked: GenrePick | null; onOpen: (playlistId: string) => void }
 
 /** Playlists as strips of family colours, the most mixed one first. */
-export function MixedPlaylists({ playlists, songs, picked, onOpen }: Props) {
+export function MixedPlaylists({ playlists, songs, added, picked, onOpen }: Props) {
   const [all, setAll] = useState(false);
   const rows = playlists
     .map(playlist => {
-      const inside = songs.filter(s => s.playlistIds.includes(playlist.id));
+      const inside = songs.filter(s => s.playlistIds.includes(playlist.id) && (!added || wasAdded(s, added, playlist.id)));
       return { playlist, inside, mix: mixOf(inside) };
     })
     .filter(r => r.inside.length)

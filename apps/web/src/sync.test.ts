@@ -5,6 +5,7 @@ import { SpotifyError, type SpotifyClient } from '@sortwave/spotify';
 import { db, getSetting, logOut, saveSettings, removeOldData } from './db.ts';
 import { lookUpGenres, lookUpNewSongs } from './genres.ts';
 import { buildSongs, filterSongs, NO_COUNTRY, NO_FILTERS } from './library.ts';
+import { choosePlaylists, listsOf, undoChoice } from './lists.ts';
 import { syncLibrary } from './sync.ts';
 
 const DAY = 86_400_000;
@@ -19,7 +20,7 @@ type Item = ReturnType<typeof song>;
 class FakeSpotify {
   user = 'me';
   liked: Item[] = [song('3', 3), song('2', 2), song('1', 1)];
-  playlists: { id: string; snapshot: string; items: Item[] | null }[] = [{ id: 'p', snapshot: 's1', items: [song('1'), song('9'), song('1')] }];
+  playlists: { id: string; snapshot: string; items: Item[] | null; owner?: string }[] = [{ id: 'p', snapshot: 's1', items: [song('1'), song('9'), song('1')] }];
   calls: string[] = [];
   private page<T>(all: T[], path: string) {
     const at = Number(new URL(path, 'http://x').searchParams.get('at'));
@@ -29,7 +30,7 @@ class FakeSpotify {
     this.calls.push(path);
     if (path === '/me') return { id: this.user };
     if (path.startsWith('/me/tracks')) return this.page(this.liked, path);
-    if (path.startsWith('/me/playlists')) return this.page(this.playlists.map(p => ({ id: p.id, name: p.id, owner: { id: 'me' }, collaborative: false, snapshot_id: p.snapshot, items: { total: p.items?.length ?? 0 } })), path);
+    if (path.startsWith('/me/playlists')) return this.page(this.playlists.map(p => ({ id: p.id, name: p.id, owner: { id: p.owner ?? 'me' }, collaborative: false, snapshot_id: p.snapshot, items: { total: p.items?.length ?? 0 } })), path);
     const items = this.playlists.find(p => path.startsWith(`/playlists/${p.id}/items`))!.items;
     if (!items) throw new SpotifyError('no', 403);
     return this.page(items, path);
@@ -175,4 +176,41 @@ test('own corrections win, and filters combine', async () => {
   expect(ids({ place: 'liked', source: 'guess' })).toEqual(['1']);
   expect(ids({ text: 'artist 3' })).toEqual(['3']);
   expect(ids({ genre: { kind: 'group', id: 'Not sorted' }, place: 'liked' })).toEqual(['2']);
+});
+
+const countedIds = async () => {
+  const lists = listsOf(await db.playlists.toArray(), await getSetting('userId'));
+  return buildSongs(await db.tracks.toArray(), await db.liked.toArray(), await db.playlistItems.toArray(), await db.genres.toArray(), [], lists).map(s => s.track.id);
+};
+const itemCalls = () => fake.calls.filter(c => c.startsWith('/playlists/'));
+
+test('leaves followed playlists unread until they are chosen, and keeps the choice', async () => {
+  fake.playlists.push({ id: 'theirs', snapshot: 's', items: [song('8')], owner: 'someone' });
+  await sync();
+  expect(itemCalls().some(c => c.includes('theirs'))).toBe(false);
+  expect(await countedIds()).toEqual(['1', '2', '3', '9']);
+
+  const chosen = await choosePlaylists(new Map([['p', true], ['theirs', true]]), 'me');
+  expect([chosen.added.map(p => p.id), chosen.leftOut]).toEqual([['theirs'], []]);
+  await sync(NOW + 1000);
+  expect(await countedIds()).toEqual(['1', '2', '3', '8', '9']);
+  await sync(NOW + 2000);
+  expect(itemCalls()).toEqual([]);
+  expect(await countedIds()).toHaveLength(5);
+});
+
+test('takes an own playlist out of Sortwave without a request, and undo brings it back', async () => {
+  await sync();
+  fake.calls = [];
+  const chosen = await choosePlaylists(new Map([['p', false]]), 'me');
+  expect(fake.calls).toEqual([]);
+  expect(await countedIds()).toEqual(['1', '2', '3']);
+  // Its songs are still read, so that New likes knows what is filed.
+  fake.playlists[0] = { id: 'p', snapshot: 's2', items: [song('1'), song('9'), song('7')] };
+  await sync(NOW + 1000);
+  expect(await db.playlistItems.count()).toBe(3);
+  expect(await countedIds()).toEqual(['1', '2', '3']);
+  await undoChoice(chosen);
+  expect(await countedIds()).toEqual(['1', '2', '3', '7', '9']);
+  expect((await db.activity.toArray()).map(a => a.kind)).toEqual(['hide', 'show']);
 });

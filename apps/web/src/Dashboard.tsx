@@ -3,14 +3,17 @@ import { useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore, t
 import { LOGIN_LIFETIME_MS } from '@sortwave/spotify';
 import { ActivityDialog } from './ActivityDialog.tsx';
 import { Brand } from './App.tsx';
+import { ChoosePlaylistsDialog } from './ChoosePlaylistsDialog.tsx';
 import { Backdrop } from './Backdrop.tsx';
 import { ExportReminder } from './CorrectionsBar.tsx';
 import { db, DEMO, logOut, type Playlist, type Settings } from './db.ts';
 import { FirstSync, SetupHelp } from './FirstSync.tsx';
+import { number, playlistCount } from './format.ts';
 import { GenreNotice, GenreProvider } from './GenreNotice.tsx';
 import { newLikes } from './inbox.ts';
 import { buildSongs, familyColor, NO_FILTERS, pickFamily, withoutGonePlace, type Filters, type Song } from './library.ts';
 import { LibraryPage } from './LibraryPage.tsx';
+import { isCounted, listsOf } from './lists.ts';
 import { MixPage } from './MixPage.tsx';
 import { NewLikesPage } from './NewLikesPage.tsx';
 import { PlaylistsPage } from './PlaylistsPage.tsx';
@@ -30,7 +33,10 @@ const NO_PLAYLISTS: Playlist[] = [];
 
 export interface PageProps {
   songs: Song[];
+  /** The ones that count in Sortwave. */
   playlists: Playlist[];
+  everyPlaylist: Playlist[];
+  onChoosePlaylists: () => void;
   /** New likes that wait to be filed. */
   inbox: Song[];
   filters: Filters;
@@ -56,30 +62,39 @@ export function Dashboard({ settings }: { settings: Partial<Settings> }) {
   const writes = useWrites(settings);
   const [page, detail] = usePage();
   const [showLog, setShowLog] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [chosen, setFilters] = useSessionState<Filters>('filters', NO_FILTERS);
   const [moving, setMoving] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const playlists = useLiveQuery(() => db.playlists.toArray(), []) ?? NO_PLAYLISTS;
-  const filters = useMemo(() => withoutGonePlace(chosen, playlists), [chosen, playlists]);
-  const songs = useLiveQuery(async () => buildSongs(...await db.transaction('r', [db.tracks, db.liked, db.playlistItems, db.genres, db.overrides], () =>
-    Promise.all([db.tracks.toArray(), db.liked.toArray(), db.playlistItems.toArray(), db.genres.toArray(), db.overrides.toArray()]))), []);
+  const everyPlaylist = useLiveQuery(() => db.playlists.toArray(), []) ?? NO_PLAYLISTS;
+  const { userId } = settings;
+  const playlists = useMemo(() => everyPlaylist.filter(p => isCounted(p, userId)), [everyPlaylist, userId]);
+  const filters = useMemo(() => withoutGonePlace(chosen, playlists, userId), [chosen, playlists, userId]);
+  const songs = useLiveQuery(async () => buildSongs(...await db.transaction('r', [db.tracks, db.liked, db.playlistItems, db.genres, db.overrides, db.playlists], () =>
+    Promise.all([db.tracks.toArray(), db.liked.toArray(), db.playlistItems.toArray(), db.genres.toArray(), db.overrides.toArray(), db.playlists.toArray().then(all => listsOf(all, userId))]))), [userId]);
   useEffect(() => {
     scrollTo(0, 0);
     document.title = `${PAGES[page]} - Sortwave`;
   }, [page]);
 
-  const notices = <Notices settings={settings} refresh={refresh} hasPlaylists={playlists.length > 0} />;
+  const notices = <Notices settings={settings} refresh={refresh} playlists={everyPlaylist} onChoosePlaylists={() => setChoosing(true)} />;
   const family = filters.genre && pickFamily(filters.genre);
   const shownSongs = useDeferredValue(songs) ?? NO_SONGS;
   const skipped = useLiveQuery(() => db.skipped.toCollection().primaryKeys(), []);
   const inbox = useMemo(() => settings.inboxSince && skipped
-    ? newLikes(shownSongs, new Set(playlists.filter(p => p.ownerId === settings.userId).map(p => p.id)), new Set(skipped), settings.inboxSince)
-    : [], [shownSongs, playlists, skipped, settings.inboxSince, settings.userId]);
-  const props: PageProps = { songs: shownSongs, playlists, inbox, filters, moving, notices, writes, detail, onChange: next => setFilters({ ...filters, ...next }) };
+    ? newLikes(shownSongs, listsOf(everyPlaylist, userId).own, new Set(skipped), settings.inboxSince)
+    : [], [shownSongs, everyPlaylist, skipped, settings.inboxSince, userId]);
+  const props: PageProps = { songs: shownSongs, playlists, everyPlaylist, onChoosePlaylists: () => setChoosing(true), inbox, filters, moving, notices, writes, detail, onChange: next => setFilters({ ...filters, ...next }) };
   const waiting = (list: Song[]) => list.every(s => s.source === 'waiting');
   // Until the genres of the first songs are here, every chart would say that nothing has a genre.
   const firstSync = !refresh.error && !!songs && (waiting(songs) ? refresh.busy || songs.length > 0 : shownSongs.length > 0 && waiting(shownSongs));
   const ready = !!songs?.length && !firstSync;
   const Page = { mix: MixPage, library: LibraryPage, playlists: PlaylistsPage, new: NewLikesPage }[page];
+
+  async function choose(counted: Map<string, boolean>) {
+    await writes.choose(counted);
+    // Playlists that did not count may never have been read.
+    if (everyPlaylist.some(p => counted.get(p.id) && p.itemsSnapshotId !== p.snapshotId)) refresh.run();
+  }
 
   return <GenreProvider songs={shownSongs}>
     <Backdrop tint={family && familyColor(family)} moving={moving} tall={page === 'mix' && ready} />
@@ -98,22 +113,27 @@ export function Dashboard({ settings }: { settings: Partial<Settings> }) {
         : <><h1>Your library by genre</h1>{notices}{songs && !refresh.busy && <p>No songs here yet. Like some songs in Spotify, then refresh.</p>}</>}
     </div></div><div id="horizon" /></section>}</main>
     <footer><p className="wrap dim"><button className="link" onClick={() => setShowLog(true)}>Activity</button> shows what you changed with Sortwave. Songs and playlists come from <a href="https://open.spotify.com" target="_blank" rel="noreferrer">Spotify</a>. Genres come from <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a> tags, under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 3.0</a>.</p><SourceLinks /></footer>
+    {choosing && <ChoosePlaylistsDialog playlists={everyPlaylist} userId={userId} busy={refresh.busy || writes.busy} onSave={choose} onClose={() => setChoosing(false)} />}
     {showLog && <ActivityDialog onClose={() => setShowLog(false)} />}
     <div className="toasts"><WriteNotice writes={writes} onDetails={() => setShowLog(true)} /><GenreNotice onDetails={() => setShowLog(true)} /></div>
     <Tooltip />
   </GenreProvider>;
 }
 
-function Notices({ settings, refresh, hasPlaylists }: { settings: Partial<Settings>; refresh: Refresh; hasPlaylists: boolean }) {
+interface NoticesProps { settings: Partial<Settings>; refresh: Refresh; /** Also the ones that do not count. */ playlists: Playlist[]; onChoosePlaylists: () => void }
+
+function Notices({ settings, refresh, playlists, onChoosePlaylists }: NoticesProps) {
+  const leftOut = playlists.filter(p => !isCounted(p, settings.userId)).length;
   const loginEnds = (settings.loggedInAt ?? Date.now()) + LOGIN_LIFETIME_MS;
   const loginNeeded = refresh.problem === 'login';
   const logInAgain = <button className="btn alt" onClick={() => goToLogin(settings.clientId!)}>Log in again</button>;
   return <>
     {DEMO && <p className="demo-note">This is a demo with made-up songs. Change anything you like: it starts over when you reload.</p>}
+    {leftOut > 0 && <p className="dim">Counts your liked songs and {number(playlists.length - leftOut)} of {playlistCount(playlists.length)}. <button className="link" onClick={onChoosePlaylists}>Choose playlists</button></p>}
     <p className="dim" role="status">{refresh.message}</p>
     {refresh.error && <div className="notice" role="alert"><span>{refresh.error}</span>{loginNeeded ? logInAgain : <button className="btn alt" onClick={refresh.run}>Try again</button>}</div>}
     {!loginNeeded && Date.now() > loginEnds - WEEK_MS && <div className="notice"><span>Your Spotify login ends soon. Your genre changes are kept when you log in again.</span>{logInAgain}</div>}
     {!DEMO && <ExportReminder unsaved={settings.unsavedGenres} />}
-    {settings.playlistsMissing && !refresh.busy && <div className="notice"><span>Spotify returned no playlists.{hasPlaylists ? ' You see the ones from last time.' : ' If you have some, refresh or log in again.'}</span>{logInAgain}</div>}
+    {settings.playlistsMissing && !refresh.busy && <div className="notice"><span>Spotify returned no playlists.{playlists.length ? ' You see the ones from last time.' : ' If you have some, refresh or log in again.'}</span>{logInAgain}</div>}
   </>;
 }

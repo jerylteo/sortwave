@@ -105,6 +105,9 @@ test('a later split adds to the playlists of an earlier one', async () => {
   const result = matchEarlier(next, links, own, library);
   expect(result.create.map(p => p.name)).toEqual(['Gym: Trance']);
   expect(result.update.map(u => [u.playlist.id, u.trackIds])).toEqual([['p1', ['new']], ['p2', []]]);
+  // A split playlist that does not count is still found, with the songs it has.
+  const hidden = library.map(s => ({ ...s, playlistIds: [], leftOutIds: s.playlistIds }));
+  expect(matchEarlier(next, links, own, hidden).update).toEqual(result.update);
   // Without links, only the name can tell.
   expect(matchEarlier(next, [], own, library).update.map(u => u.playlist.id)).toEqual(['p2']);
 });
@@ -154,7 +157,7 @@ test('forgets playlists that were not created within a week', async () => {
 });
 
 const song = (id: string, group: string | null, source: Source = 'track'): Song => ({
-  track: { id, uri: '', name: id, isrc: null, artists: [], album: '', releaseYear: null }, liked: false, likedAt: null, countries: [], playlistIds: [], addedTo: new Map(), genre: group?.toLowerCase() ?? null, group, source,
+  track: { id, uri: '', name: id, isrc: null, artists: [], album: '', releaseYear: null }, liked: false, likedAt: null, countries: [], playlistIds: [], ownIds: [], leftOutIds: [], addedTo: new Map(), genre: group?.toLowerCase() ?? null, group, source,
 });
 const songs = [
   ...ids(4).map(id => song(id, 'House')), ...ids(2, 10).map(id => song(id, 'Techno')), song('weak', 'House', 'inferred'), song('none', null, 'none'),
@@ -267,7 +270,8 @@ test('files songs once, also when the first answer got lost, and undoes it', asy
 
 test('the inbox holds recent likes outside your own playlists', () => {
   const like = (id: string, day: string, playlistIds: string[] = []): Song => ({ ...song(id, 'House'), liked: true, likedAt: `2026-12-${day}T00:00:00Z`, playlistIds });
-  const all = [like('old', '01'), like('new', '20'), like('newer', '21', ['followed']), like('filed', '20', ['own']), like('skipped', '20'), song('unliked', 'House')];
+  const all = [like('old', '01'), like('new', '20'), like('newer', '21', ['followed']), like('filed', '20', ['own']), like('skipped', '20'), song('unliked', 'House'),
+    { ...like('filed where it does not count', '20'), leftOutIds: ['own'] }];
   expect(newLikes(all, new Set(['own']), new Set(['skipped']), Date.UTC(2026, 11, 10)).map(s => s.track.id)).toEqual(['newer', 'new']);
 });
 

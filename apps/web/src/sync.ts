@@ -4,6 +4,7 @@ import {
 } from '@sortwave/spotify';
 import { db, getSetting, saveSettings, wipeLibrary, type Playlist } from './db.ts';
 import { number } from './format.ts';
+import { isCounted } from './lists.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The inbox starts with the likes of the last 30 days, not the whole library. */
@@ -19,7 +20,7 @@ export async function syncLibrary(client: SpotifyClient, report: Report, now = D
   if (!await getSetting('inboxSince')) await saveSettings({ inboxSince: now - INBOX_START_MS });
 
   await syncLiked(client, report, now);
-  await syncPlaylists(client, report);
+  await syncPlaylists(client, report, userId);
   await removeUnusedTracks();
   await saveSettings({ syncedAt: now });
 }
@@ -66,26 +67,29 @@ async function addNewLiked(client: SpotifyClient): Promise<boolean> {
   return false;
 }
 
-async function syncPlaylists(client: SpotifyClient, report: Report): Promise<void> {
+async function syncPlaylists(client: SpotifyClient, report: Report, userId: string): Promise<void> {
   report('Reading playlists');
   const live = await getPlaylists(client);
   // Spotify has answered with an empty list for an account that has playlists, so never delete on that answer.
   await saveSettings({ playlistsMissing: live.length === 0 });
   if (!live.length) return;
 
-  const stored = new Map((await db.playlists.toArray()).map(p => [p.id, p]));
-  const merged: Playlist[] = live.map(p => {
-    const old = stored.get(p.id);
-    return { ...p, itemsSnapshotId: old?.itemsSnapshotId ?? null, unreadable: old?.unreadable ?? false };
-  });
-  const gone = [...stored.keys()].filter(id => !live.some(p => p.id === id));
-  await db.transaction('rw', db.playlists, db.playlistItems, async () => {
+  const merged = await db.transaction('rw', db.playlists, db.playlistItems, async () => {
+    const stored = new Map((await db.playlists.toArray()).map(p => [p.id, p]));
+    const merged: Playlist[] = live.map(p => {
+      const old = stored.get(p.id);
+      return { ...p, itemsSnapshotId: old?.itemsSnapshotId ?? null, unreadable: old?.unreadable ?? false, counted: old?.counted };
+    });
+    const gone = [...stored.keys()].filter(id => !live.some(p => p.id === id));
     await db.playlists.bulkPut(merged);
     await db.playlists.bulkDelete(gone);
     await db.playlistItems.where('playlistId').anyOf(gone).delete();
+    return merged;
   });
 
-  const changed = merged.filter(p => p.itemsSnapshotId !== p.snapshotId);
+  // Followed playlists that do not count can hold thousands of songs, so leave them unread.
+  // The user's own are always read, because New likes and splits look at them.
+  const changed = merged.filter(p => p.itemsSnapshotId !== p.snapshotId && (p.ownerId === userId || isCounted(p, userId)));
   for (const [i, playlist] of changed.entries()) {
     report(`Reading playlist ${i + 1} of ${changed.length}: ${playlist.name}`, i / changed.length);
     await syncPlaylistItems(client, playlist);

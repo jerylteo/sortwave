@@ -38,6 +38,7 @@ The easiest way is that everyone creates their own app. If you want to share you
 | The login works, but Spotify refuses to share the library (403) | The app belongs to someone else who has not added you under **User Management**, or the email there is not the one of your Spotify account. The owner of the app also needs Premium. |
 | "Spotify returned no playlists" | Refresh. If it stays, log in again. |
 | "The genre file is missing from this site" | Whoever runs the site has not added the genre file. See [Run it](../README.md#run-it). |
+| A playlist you follow is missing | Sortwave starts with your own playlists. Click **Choose playlists** on the Playlists page to add the ones you follow. |
 | Many songs are "Not sorted" | Nobody has tagged them on MusicBrainz yet. Set the genre yourself in the library. |
 | You have to log in again after some months | Spotify ends every login after six months. Your genre changes are kept. |
 
