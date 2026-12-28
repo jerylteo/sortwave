@@ -6,6 +6,8 @@ export interface Liked { trackId: string; addedAt: string }
 export interface Playlist extends SpotifyPlaylist {
   /** The version whose songs are stored. Null until they are read once. */
   itemsSnapshotId: string | null;
+  /** Whether the user wants it in Sortwave. Missing until they choose: then only their own playlists count. */
+  counted?: boolean;
   /** Spotify does not let some followed playlists be read. */
   unreadable: boolean;
 }
@@ -18,10 +20,10 @@ export interface Override { key: string; genre: string }
 export interface Activity {
   id: number;
   at: number;
-  kind: 'create' | 'add' | 'takeOut' | 'rename' | 'remove' | 'restore' | 'skip' | 'unskip' | 'genre' | 'genreUndo';
+  kind: 'create' | 'add' | 'takeOut' | 'rename' | 'remove' | 'restore' | 'hide' | 'show' | 'skip' | 'unskip' | 'genre' | 'genreUndo';
   /** Empty when no playlist changed. */
   playlistId: string;
-  /** The genre when a genre was set, empty when it went back to the one that was found. */
+  /** Several names when more playlists were hidden or shown at once. The genre when a genre was set, empty when it went back to the one that was found. */
   playlistName: string;
   /** Only for a rename. */
   oldName: string;

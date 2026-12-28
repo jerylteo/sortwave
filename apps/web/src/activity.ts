@@ -27,8 +27,10 @@ export function describe({ kind, playlistName: name, oldName, count, songs }: Ac
     case 'add': return `Added ${songCount(count)} to ${name}`;
     case 'takeOut': return `Took ${songCount(count)} out of ${name}`;
     case 'rename': return `Renamed ${oldName} to ${name}`;
-    case 'remove': return `Removed ${name}`;
+    case 'remove': return `Removed ${name} from Spotify`;
     case 'restore': return `Brought back ${name}`;
+    case 'hide': return `Removed ${name} from Sortwave`;
+    case 'show': return `Added ${name} to Sortwave`;
     case 'skip': return `Skipped ${songs[0]?.name ?? 'a new like'}`;
     case 'genre': return name ? `Set the genre of ${what} to ${name}` : `Went back to the genre that was found for ${what}`;
     case 'genreUndo': return `Undid the genre change of ${what}`;

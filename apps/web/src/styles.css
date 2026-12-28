@@ -228,6 +228,15 @@ dialog { background: var(--card); color: var(--ink); border: 1px solid var(--dim
 dialog::backdrop { background: #0a0219cc; }
 dialog form { display: grid; gap: 16px; }
 
+dialog.choose { width: min(560px, calc(100vw - 32px)); }
+.choose-list { display: grid; gap: 16px; max-height: 46vh; overflow-y: auto; align-content: start; }
+.choose fieldset { margin: 0; padding: 0; border: 0; }
+.choose legend { padding: 0; font-weight: 700; }
+.choose legend .dim { font-weight: 400; margin-left: 6px; }
+.choose .check { padding-right: 8px; overflow-wrap: anywhere; }
+.choose .check .count { margin-left: auto; }
+.choose .bar .link { min-height: 44px; }
+
 @media (max-width: 900px) {
   .split-page { grid-template-columns: minmax(0, 1fr); }
   .playlist-list { position: static; grid-auto-flow: column; grid-auto-columns: 210px; overflow-x: auto; }

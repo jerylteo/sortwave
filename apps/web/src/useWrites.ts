@@ -4,6 +4,7 @@ import { canWrite, LoginNeededError, type SpotifyTrack } from '@sortwave/spotify
 import { setSkipped } from './activity.ts';
 import { remove, rename, undoRemove, type Removed } from './changes.ts';
 import { db, type Playlist, type Settings } from './db.ts';
+import { choosePlaylists, undoChoice, type Chosen } from './lists.ts';
 import { fileSongs, undoFiling, type Filed } from './filing.ts';
 import { lookUpNewSongs } from './genres.ts';
 import { goToLogin, spotify } from './spotify.ts';
@@ -19,12 +20,14 @@ interface State {
   created: Playlist[];
   /** The playlist removed just now, which undo brings back. */
   removed: Removed | null;
+  /** Playlists added to or taken out of Sortwave just now, which undo reverses. */
+  chosen: Chosen | null;
   /** Songs added to playlists just now, which undo takes out. */
   filed: Filed[];
   /** The new like skipped just now, which undo puts back. */
   skipped: SpotifyTrack | null;
 }
-const IDLE: State = { busy: false, message: '', error: '', loginNeeded: false, created: [], removed: null, filed: [], skipped: null };
+const IDLE: State = { busy: false, message: '', error: '', loginNeeded: false, created: [], removed: null, chosen: null, filed: [], skipped: null };
 
 export interface Writes extends State {
   /** Playlists still to be created, also from an earlier visit. */
@@ -39,6 +42,8 @@ export interface Writes extends State {
   discard: () => Promise<void>;
   rename: (playlist: Playlist, name: string) => Promise<void>;
   remove: (playlist: Playlist) => Promise<void>;
+  /** Sets which playlists count in Sortwave, by ID. Nothing changes in Spotify. */
+  choose: (counted: Map<string, boolean>) => Promise<void>;
   file: (songs: Filed[]) => Promise<void>;
   skip: (track: SpotifyTrack) => Promise<void>;
   undo: () => Promise<void>;
@@ -117,6 +122,10 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
       report(`Removing ${playlist.name}`);
       return { removed: await remove(spotify, playlist) };
     }),
+    async choose(counted) {
+      const chosen = await choosePlaylists(counted, userId);
+      if (chosen.added.length || chosen.leftOut.length) setState({ ...IDLE, chosen });
+    },
     async file(songs) {
       if (!allowed) return allow();
       const filed: Filed[] = [];
@@ -130,7 +139,11 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
       setState({ ...IDLE, skipped: track });
     },
     undo: async () => {
-      const { removed, skipped } = state;
+      const { removed, skipped, chosen } = state;
+      if (chosen) {
+        await undoChoice(chosen);
+        return setState(IDLE);
+      }
       if (skipped) {
         await setSkipped(skipped.id, false);
         return setState(IDLE);

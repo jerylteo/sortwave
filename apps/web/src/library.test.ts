@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
 import { allGenres, groupOf } from '@sortwave/genre';
-import { addedAt, filterSongs, isFaded, mixOf, newestFirst, NO_FILTERS, withoutGonePlace, type Filters, type GenrePick, type Song } from './library.ts';
+import { addedAt, filterSongs, isFaded, mixOf, newestFirst, NO_FILTERS, wasAdded, withoutGonePlace, yearsAdded, type Filters, type GenrePick, type Song } from './library.ts';
 import { branchesOf, exactly, levelOf, pathTo, pickLabel } from './genreTree.ts';
 import { headline } from './MixPage.tsx';
 
 const song = (group: string | null, genre: string | null, more: { source?: Song['source']; year?: number | null } = {}): Song => ({
   track: { id: genre ?? 'none', uri: '', name: 'Song', isrc: null, artists: [], album: '', releaseYear: more.year === undefined ? 2020 : more.year },
-  liked: false, likedAt: null, countries: [], playlistIds: [], addedTo: new Map(), genre, group, source: more.source ?? 'track',
+  liked: false, likedAt: null, countries: [], playlistIds: [], ownIds: [], leftOutIds: [], addedTo: new Map(), genre, group, source: more.source ?? 'track',
 });
 const songs = [
   song('House', 'deep house'), song('House', 'house', { year: 1995, source: 'album' }), song('Disco', 'nu disco', { year: null }),
@@ -88,18 +88,37 @@ test('no song gets lost on the way down', () => {
 
 test('drops the filter on a removed playlist and keeps the others', () => {
   const filters: Filters = { ...NO_FILTERS, place: 'p', text: 'x' };
-  expect(withoutGonePlace(filters, [{ id: 'p' }])).toBe(filters);
-  expect(withoutGonePlace(filters, [])).toEqual({ ...filters, place: '' });
+  expect(withoutGonePlace(filters, [{ id: 'p', ownerId: 'me' }], 'me')).toBe(filters);
+  expect(withoutGonePlace(filters, [], 'me')).toEqual({ ...filters, place: '' });
   const liked: Filters = { ...filters, place: 'liked' };
-  expect(withoutGonePlace(liked, [])).toBe(liked);
+  expect(withoutGonePlace(liked, [], 'me')).toBe(liked);
 });
 
 test('sorts by the date added to a place', () => {
-  const at = (genre: string, likedAt: string | null, added: [string, string][]): Song => ({ ...song('House', genre), likedAt, addedTo: new Map(added) });
+  const at = (genre: string, likedAt: string | null, added: [string, string][]): Song => ({ ...song('House', genre), likedAt, playlistIds: added.map(([id]) => id), addedTo: new Map(added) });
   const list = [at('a', '2026-01-01', [['p', '2026-03-01']]), at('b', '2026-02-01', []), at('c', null, [['p', '2026-04-01']])];
   const order = (place?: string) => newestFirst(list, place).map(s => s.genre);
   expect(order()).toEqual(['c', 'a', 'b']);
   expect(order('liked')).toEqual(['b', 'a', 'c']);
   expect(order('p')).toEqual(['c', 'a', 'b']);
   expect(addedAt(list[1]!, 'p')).toBe('');
+});
+
+test('filters by own and followed playlists, and by when a song was added there', () => {
+  const at = (genre: string, own: [string, string][], followed: [string, string][]): Song =>
+    ({ ...song('House', genre), playlistIds: [...own, ...followed].map(([id]) => id), ownIds: own.map(([id]) => id), addedTo: new Map([...own, ...followed]) });
+  const list = [at('a', [['p', '2024-05-01']], [['q', '2026-05-01']]), at('b', [['p', '2026-02-01']], []), at('c', [], [['q', '1970-01-01']])];
+  const ids = (f: Partial<Filters>) => filterSongs(list, { ...NO_FILTERS, ...f }).map(s => s.genre);
+  expect(ids({ place: 'own' })).toEqual(['a', 'b']);
+  expect(ids({ place: 'followed' })).toEqual(['a', 'c']);
+  expect(ids({ added: '2026' })).toEqual(['a', 'b']);
+  expect(ids({ added: '2026', place: 'own' })).toEqual(['b']);
+  expect(ids({ added: '2024', place: 'p' })).toEqual(['a']);
+  expect(yearsAdded(list, '').map(y => y.id)).toEqual(['2026']);
+  expect(yearsAdded(list, 'own').map(y => y.id)).toEqual(['2026', '2024']);
+  const now = Date.parse('2026-02-20');
+  expect(list.map(s => wasAdded(s, '30d', 'own', now))).toEqual([false, true, false]);
+  const followed: Filters = { ...NO_FILTERS, place: 'followed' };
+  expect(withoutGonePlace(followed, [{ id: 'q', ownerId: 'other' }], 'me')).toBe(followed);
+  expect(withoutGonePlace(followed, [{ id: 'p', ownerId: 'me' }], 'me').place).toBe('');
 });

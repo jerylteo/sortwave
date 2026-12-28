@@ -80,7 +80,7 @@ export interface SplitPlan {
 /** Finds the playlists that an earlier split made: by the stored link, or by name when there is none, such as after logging out. */
 export function matchEarlier(plan: NewPlaylist[], links: Split[], own: Playlist[], songs: Song[]): SplitPlan {
   const linked = new Map(links.map(l => [l.key, l.playlistId]));
-  const has = new Map(songs.map(s => [s.track.id, new Set(s.playlistIds)]));
+  const has = new Map(songs.map(s => [s.track.id, new Set([...s.playlistIds, ...s.leftOutIds])]));
   const used = new Set<string>();
   const result: SplitPlan = { create: [], update: [] };
   for (const item of plan) {

@@ -29,6 +29,11 @@ const PLAYLISTS: [name: string, songs: number, genres: string[]][] = [
   ['Indie corner', 36, ['indie rock', 'indie pop']],
   ['K-pop', 34, ['k-pop']],
 ];
+/** Playlists of someone else. They only count once they are chosen. */
+const FOLLOWED: typeof PLAYLISTS = [
+  ['Office radio', 140, ['dance-pop', 'indie pop', 'electropop', 'pop punk', 'indie rock', 'contemporary r&b', 'funk']],
+  ["Sam's festival warm-up", 90, ['techno', 'progressive trance', 'psytrance', 'hardstyle', 'tech house', 'vocal trance']],
+];
 const FIRST = 'Velvet Neon Paper Silver Midnight Hollow Golden Static Coastal Lunar Quiet Electric Amber Distant Glass Wild Faded Crimson Northern Plastic'.split(' ');
 const SECOND = 'Harbour Foxes Arcade Meridian Tigers Avenue Signals Orchard Satellite Machines Parade Lanterns Motel Rivers Theory Garden Engine Cousins'.split(' ');
 const OPENING = 'Last After Under Beyond Before Chasing Losing Finding Another Almost'.split(' ');
@@ -78,12 +83,12 @@ export function makeDemo(now: number): DemoLibrary {
   }
 
   const items: PlaylistItem[] = [];
-  const playlists = PLAYLISTS.map(([name, size, leans], n): Playlist => {
+  const playlists = [...PLAYLISTS, ...FOLLOWED].map(([name, size, leans], n): Playlist => {
     const playlistId = `demo-playlist-${n}`;
     const fits = tracks.slice(14).filter(t => !leans.length || leans.includes(genreOf.get(t.id)!) || random() < 0.02);
     const chosen = fits.map(t => ({ t, order: random() })).sort((a, b) => a.order - b.order).slice(0, size);
     chosen.forEach(({ t }, position) => items.push({ playlistId, position, trackId: t.id, addedAt: daysAgo(31 + n * 9 + (chosen.length - position) * 4) }));
-    return { id: playlistId, name, ownerId: USER, collaborative: false, snapshotId: 'demo', itemsSnapshotId: 'demo', unreadable: false, total: chosen.length };
+    return { id: playlistId, name, ownerId: n < PLAYLISTS.length ? USER : 'sam', collaborative: false, snapshotId: 'demo', itemsSnapshotId: 'demo', unreadable: false, total: chosen.length };
   });
   return { tracks, genres, liked, playlists, items };
 }

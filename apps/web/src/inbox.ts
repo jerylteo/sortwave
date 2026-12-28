@@ -7,10 +7,10 @@ const GROUP_SHARE = 0.4;
 const FAMILY_SHARE = 0.6;
 const MIN_SONGS = 3;
 
-/** Songs liked since the inbox started that are in none of the user's own playlists. Newest first. */
+/** Songs liked since the inbox started that are in none of the user's own playlists, not even one that does not count. Newest first. */
 export function newLikes(songs: Song[], ownPlaylists: Set<string>, skipped: Set<string>, since: number): Song[] {
   return songs
-    .filter(s => s.likedAt && Date.parse(s.likedAt) >= since && !skipped.has(s.track.id) && !s.playlistIds.some(id => ownPlaylists.has(id)))
+    .filter(s => s.likedAt && Date.parse(s.likedAt) >= since && !skipped.has(s.track.id) && ![...s.playlistIds, ...s.leftOutIds].some(id => ownPlaylists.has(id)))
     .sort((a, b) => Date.parse(b.likedAt!) - Date.parse(a.likedAt!));
 }
 
