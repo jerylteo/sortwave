@@ -6,9 +6,11 @@ import { fileSongs, undoFiling, type Filed } from './filing.ts';
 import { isSure, newLikes, suggester } from './inbox.ts';
 import { exportCorrections, importCorrections, undoImport } from './corrections.ts';
 import { remove, rename, undoRemove } from './changes.ts';
-import { db, removeOldData, saveSettings } from './db.ts';
+import { db, getSetting, removeOldData, saveSettings } from './db.ts';
 import type { GenrePick, Song, Source } from './library.ts';
-import { cardsOf, channelsOf, countOn, isOn, planSplit, switchAll, type SplitChoices } from './split.ts';
+import { songsThatFit } from './fits.ts';
+import { changeGenre, joinChanges, othersByArtist, undoGenre } from './genreChanges.ts';
+import { cardsOf, channelsOf, countOn, isOn, matchEarlier, planSplit, switchAll, type SplitChoices } from './split.ts';
 import { freeName, planPlaylists, runWrites } from './writes.ts';
 
 /** Keeps playlists like Spotify. failOn makes one request fail, before or after it took effect. */
@@ -89,6 +91,62 @@ test('gives each playlist a free name', async () => {
   expect(freeName(long, new Set(['x'.repeat(100)]))).toBe(`${'x'.repeat(96)} (2)`);
 });
 
+test('a later split adds to the playlists of an earlier one', async () => {
+  const item = (group: string, trackIds: string[]) => ({ name: `Gym: ${group}`, trackIds, splitKey: `g|${group}` });
+  await planPlaylists([item('House', ['a', 'b']), item('Techno', ['c'])]);
+  const made = await run();
+  const links = await db.splits.toArray();
+  expect(links).toEqual([{ key: 'g|House', playlistId: 'p1' }, { key: 'g|Techno', playlistId: 'p2' }]);
+
+  const inLists = (id: string, ...playlistIds: string[]) => ({ ...song(id, 'House'), playlistIds });
+  const library = [inLists('a', 'p1'), inLists('b', 'p1'), inLists('new'), inLists('c', 'p2')];
+  const next = [item('House', ['a', 'b', 'new']), item('Techno', ['c']), item('Trance', ['x'])];
+  const own = [{ ...made[0]!, name: 'My house' }, made[1]!];
+  const result = matchEarlier(next, links, own, library);
+  expect(result.create.map(p => p.name)).toEqual(['Gym: Trance']);
+  expect(result.update.map(u => [u.playlist.id, u.trackIds])).toEqual([['p1', ['new']], ['p2', []]]);
+  // Without links, only the name can tell.
+  expect(matchEarlier(next, [], own, library).update.map(u => u.playlist.id)).toEqual(['p2']);
+});
+
+test('sets a genre for the other songs of an artist, and undoes it as one', async () => {
+  const by = (id: string, source: Source, artist = 'A'): Song => {
+    const s = song(id, 'House', source);
+    return { ...s, track: { ...s.track, artists: [{ id: null, name: artist }] } };
+  };
+  const library = [by('1', 'artist'), by('2', 'name'), by('3', 'none'), by('4', 'track'), by('5', 'you'), by('6', 'artist', 'B')];
+  await db.tracks.bulkPut(library.map(s => s.track));
+  await db.overrides.put({ key: '5', genre: 'jazz' });
+  const others = othersByArtist(library, library[0]!.track);
+  expect(others.map(s => s.track.id)).toEqual(['2', '3']);
+
+  const first = await changeGenre([library[0]!.track], 'techno');
+  const both = joinChanges(first, await changeGenre(others.map(s => s.track), 'techno'));
+  expect(await db.overrides.count()).toBe(4);
+  expect(await getSetting('unsavedGenres')).toBe(3);
+  await undoGenre(both);
+  expect(await db.overrides.toArray()).toEqual([{ key: '5', genre: 'jazz' }]);
+  expect(await getSetting('unsavedGenres')).toBe(0);
+
+  const back = await changeGenre([library[4]!.track], null);
+  expect(await db.overrides.count()).toBe(0);
+  await undoGenre(back);
+  expect(await db.overrides.count()).toBe(1);
+  expect((await db.activity.toArray()).map(describe)).toEqual([
+    'Set the genre of 1 to Techno', 'Set the genre of 2 songs to Techno', 'Undid the genre change of 3 songs',
+    'Went back to the genre that was found for 5', 'Undid the genre change of 5',
+  ]);
+});
+
+test('suggests songs of the same genre and artist for a playlist', () => {
+  const inside = ids(6).map(id => ({ ...song(id, id < 't5' ? 'House' : 'Jazz'), playlistIds: ['p'] }));
+  const deep = { ...song('deep', 'House'), genre: 'deep house' };
+  const copy = { ...song('copy', 'House'), track: { ...song('copy', 'House').track, name: 't1' } };
+  const library = [...inside, deep, song('exact', 'House'), song('weak', 'House', 'name'), song('rock', 'Rock'), copy];
+  expect(songsThatFit(library, 'p').map(s => s.track.id)).toEqual(['exact', 'deep']);
+  expect(songsThatFit(library, 'empty')).toEqual([]);
+});
+
 test('forgets playlists that were not created within a week', async () => {
   await planPlaylists([{ name: 'A', trackIds: ['x'] }], 1000);
   await removeOldData(1000 + 8 * 86_400_000);
@@ -102,12 +160,12 @@ const songs = [
   ...ids(4).map(id => song(id, 'House')), ...ids(2, 10).map(id => song(id, 'Techno')), song('weak', 'House', 'inferred'), song('none', null, 'none'),
 ];
 const plan = (more: Partial<SplitChoices> = {}) =>
-  planSplit('Gym', channelsOf(songs), { switched: {}, leftOut: new Set(), includeWeak: false, ...more });
+  planSplit({ id: 'g', name: 'Gym' }, channelsOf(songs), { switched: {}, leftOut: new Set(), includeWeak: false, ...more });
 
 test('splits by genre, without small genres, weak guesses and unsorted songs', () => {
-  expect(plan()).toEqual([{ name: 'Gym: House', trackIds: ids(4) }]);
-  expect(plan({ includeWeak: true, leftOut: new Set(['t0']) })).toEqual([{ name: 'Gym: House', trackIds: ['t1', 't2', 't3', 'weak'] }]);
-  expect(plan({ switched: { 'family|House': false, 'family|Techno': true } })).toEqual([{ name: 'Gym: Techno', trackIds: ids(2, 10) }]);
+  expect(plan()).toEqual([{ name: 'Gym: House', trackIds: ids(4), splitKey: 'g|family|House' }]);
+  expect(plan({ includeWeak: true, leftOut: new Set(['t0']) })).toEqual([{ name: 'Gym: House', trackIds: ['t1', 't2', 't3', 'weak'], splitKey: 'g|family|House' }]);
+  expect(plan({ switched: { 'family|House': false, 'family|Techno': true } })).toEqual([{ name: 'Gym: Techno', trackIds: ids(2, 10), splitKey: 'g|family|Techno' }]);
   const trance = ['trance', 'psytrance', 'full-on', 'full-on'].map((genre, i) => ({ ...song(`${genre}${i}`, i ? 'Psytrance' : 'Trance'), genre }));
   const names = (...opened: GenrePick[]) => channelsOf(trance, opened).map(c => `${c.key} ${c.songs.length}`);
   expect(names()).toEqual(['family|Trance 4']);
@@ -232,6 +290,8 @@ test('the activity log keeps the last 200 changes', async () => {
   for (let i = 0; i < 203; i++) await logActivity('remove', { id: 'p', name: `P${i}` });
   const names = (await db.activity.orderBy('id').toArray()).map(a => a.playlistName);
   expect([names.length, names[0], names.at(-1)]).toEqual([200, 'P3', 'P202']);
+  for (let i = 0; i < 203; i++) await logActivity('genre', { id: '', name: 'House' });
+  expect(await db.activity.count()).toBe(400);
 });
 
 test('corrections move to another browser and back', async () => {

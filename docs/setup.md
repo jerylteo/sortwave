@@ -19,7 +19,7 @@ Sortwave has no server and no shared login. Everyone connects it with a small Sp
 
 1. Copy the **Client ID** from the page of your new app.
 2. Paste it on the Sortwave start page and click **Log in with Spotify**.
-3. Allow access. Sortwave then reads your library. The first time also downloads the genre file (32 MB).
+3. Allow access. Sortwave then reads your library. The first time also downloads the genre file (about 30 MB). It is only downloaded again when the genres change.
 
 Never paste the client secret anywhere. Sortwave does not need it.
 
@@ -43,7 +43,7 @@ The easiest way is that everyone creates their own app. If you want to share you
 
 ## Your data
 
-Songs, playlists and genre changes stay in the browser you use. They do not move to another browser by themselves, and clearing the browser's site data deletes them. To keep your genre changes, open **Library** and click **Export**. **Import** adds them in another browser.
+Songs, playlists and genre changes stay in the browser you use. They do not move to another browser by themselves, and clearing the browser's site data deletes them. To keep your genre changes, open **Library** and click **Export**. **Import** adds them in another browser. Do this now and then if you use Safari, which can delete the data of a site you have not used for 7 days.
 
 Logging out deletes the copy of your library, but keeps your genre changes. To take away access completely, also remove the app on your [Spotify account page](https://www.spotify.com/account/apps/).
 

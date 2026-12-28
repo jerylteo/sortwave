@@ -14,7 +14,6 @@ export function PlaylistDialog({ action, playlist, writes, onClose }: Props) {
     if (!writes.allowed) return void writes.allow();
     if (action === 'rename' && !name.trim()) return;
     onClose();
-    scrollTo(0, 0); // the result shows at the top
     if (action === 'remove') void writes.remove(playlist);
     else if (name.trim() !== playlist.name) void writes.rename(playlist, name.trim());
   }

@@ -19,6 +19,11 @@ export class LoginNeededError extends Error {
   override name = 'LoginNeededError';
 }
 
+/** Spotify does not accept the client ID or the app behind it. */
+export class LoginRefusedError extends Error {
+  override name = 'LoginRefusedError';
+}
+
 const base64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 const random = (length: number) => base64url(crypto.getRandomValues(new Uint8Array(length)));
@@ -40,7 +45,7 @@ async function requestToken(params: Record<string, string>): Promise<TokenAnswer
   const body = await response.json().catch(() => ({}));
   if (response.ok) return body;
   if (body.error === 'invalid_grant') throw new LoginNeededError('Your Spotify login has expired. Log in again.');
-  throw new Error(`Spotify refused the login: ${body.error_description ?? body.error ?? response.status}`);
+  throw new LoginRefusedError(`Spotify refused the login: ${body.error_description ?? body.error ?? response.status}`);
 }
 
 /** Scope lists what the user allowed. */

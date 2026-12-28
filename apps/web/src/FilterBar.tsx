@@ -54,10 +54,11 @@ export function FilterBar({ filters, songs, forGenres, forCountries, writes, pla
     {genre && <Chip name={genreName!} color={familyColor(pickFamily(genre))} onRemove={() => onChange({ genre: null })} />}
     {country && <Chip name={countryName} onRemove={() => onChange({ country: '' })} />}
     {years && <Chip name={yearsLabel(years)} onRemove={() => onChange({ years: null })} />}
+    {filters.text.trim() && <Chip name={`Search: ${filters.text.trim()}`} onRemove={() => onChange({ text: '' })} />}
     <strong className="filter-count" role="status">{songCount(songs.length)}</strong>
     {Object.values(filters).some(Boolean) && <button className="link" onClick={() => onChange(NO_FILTERS)}>Clear filters</button>}
     <button className="btn" disabled={!songs.length || writes.busy} onClick={() => setMaking(true)}>Make a playlist</button>
-    {making && <MakePlaylistDialog songs={songs} suggestion={[genreName, countryName, years && yearsLabel(years)].filter(Boolean).join(', ')} writes={writes} onClose={() => setMaking(false)} />}
+    {making && <MakePlaylistDialog songs={songs} suggestion={[genreName, countryName, years && yearsLabel(years), filters.text.trim()].filter(Boolean).join(', ')} writes={writes} onClose={() => setMaking(false)} />}
   </div></div>;
 }
 

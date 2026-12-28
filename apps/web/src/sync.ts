@@ -3,11 +3,13 @@ import {
   type SavedTrack, type SpotifyClient,
 } from '@sortwave/spotify';
 import { db, getSetting, saveSettings, wipeLibrary, type Playlist } from './db.ts';
+import { number } from './format.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The inbox starts with the likes of the last 30 days, not the whole library. */
 const INBOX_START_MS = 30 * DAY_MS;
-export type Report = (message: string) => void;
+/** Done is a share from 0 to 1, when it is known. */
+export type Report = (message: string, done?: number) => void;
 
 export async function syncLibrary(client: SpotifyClient, report: Report, now = Date.now()): Promise<void> {
   const userId = await getUserId(client);
@@ -34,7 +36,7 @@ async function syncLiked(client: SpotifyClient, report: Report, now: number): Pr
     all.push(...page.items);
     read += page.count;
     total = page.total;
-    report(`Reading liked songs: ${read} of ${total}`);
+    report(`Reading liked songs: ${number(read)} of ${number(total)}`, total ? read / total : 1);
   }
   await db.transaction('rw', db.tracks, db.liked, db.settings, async () => {
     await db.tracks.bulkPut(all.map(i => i.track));
@@ -85,7 +87,7 @@ async function syncPlaylists(client: SpotifyClient, report: Report): Promise<voi
 
   const changed = merged.filter(p => p.itemsSnapshotId !== p.snapshotId);
   for (const [i, playlist] of changed.entries()) {
-    report(`Reading playlist ${i + 1} of ${changed.length}: ${playlist.name}`);
+    report(`Reading playlist ${i + 1} of ${changed.length}: ${playlist.name}`, i / changed.length);
     await syncPlaylistItems(client, playlist);
   }
 }
