@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { allGenres, groupOf } from '@sortwave/genre';
-import { addedAt, filterSongs, isFaded, mixOf, newestFirst, NO_FILTERS, wasAdded, withoutGonePlace, yearsAdded, type Filters, type GenrePick, type Song } from './library.ts';
+import { addedAt, filterSongs, isFaded, mixOf, newestFirst, NO_FILTERS, withoutGonePlace, type Filters, type GenrePick, type Song } from './library.ts';
 import { branchesOf, exactly, levelOf, pathTo, pickLabel } from './genreTree.ts';
 import { headline } from './MixPage.tsx';
 
@@ -104,20 +104,13 @@ test('sorts by the date added to a place', () => {
   expect(addedAt(list[1]!, 'p')).toBe('');
 });
 
-test('filters by own and followed playlists, and by when a song was added there', () => {
+test('filters by own and followed playlists', () => {
   const at = (genre: string, own: [string, string][], followed: [string, string][]): Song =>
     ({ ...song('House', genre), playlistIds: [...own, ...followed].map(([id]) => id), ownIds: own.map(([id]) => id), addedTo: new Map([...own, ...followed]) });
   const list = [at('a', [['p', '2024-05-01']], [['q', '2026-05-01']]), at('b', [['p', '2026-02-01']], []), at('c', [], [['q', '1970-01-01']])];
   const ids = (f: Partial<Filters>) => filterSongs(list, { ...NO_FILTERS, ...f }).map(s => s.genre);
   expect(ids({ place: 'own' })).toEqual(['a', 'b']);
   expect(ids({ place: 'followed' })).toEqual(['a', 'c']);
-  expect(ids({ added: '2026' })).toEqual(['a', 'b']);
-  expect(ids({ added: '2026', place: 'own' })).toEqual(['b']);
-  expect(ids({ added: '2024', place: 'p' })).toEqual(['a']);
-  expect(yearsAdded(list, '').map(y => y.id)).toEqual(['2026']);
-  expect(yearsAdded(list, 'own').map(y => y.id)).toEqual(['2026', '2024']);
-  const now = Date.parse('2026-02-20');
-  expect(list.map(s => wasAdded(s, '30d', 'own', now))).toEqual([false, true, false]);
   const followed: Filters = { ...NO_FILTERS, place: 'followed' };
   expect(withoutGonePlace(followed, [{ id: 'q', ownerId: 'other' }], 'me')).toBe(followed);
   expect(withoutGonePlace(followed, [{ id: 'p', ownerId: 'me' }], 'me').place).toBe('');

@@ -19,7 +19,7 @@ export function FitsPanel({ playlist, songs, writes }: { playlist: Playlist; son
     <summary>{songCount(fits.length)} from your library would fit {playlist.name}</summary>
     <div className="bar">
       <p className="dim">These share its genres and artists, best match first.</p>
-      <button className="btn" disabled={writes.busy} onClick={() => add(shown)}>{writes.allowed ? `Add these ${shown.length}` : 'Allow adding in Spotify'}</button>
+      <button className="btn" disabled={writes.busy} onClick={() => add(shown)}>{writes.allowed ? `Add these ${shown.length}` : `Allow and add these ${shown.length}`}</button>
     </div>
     <SongTable songs={shown} extra={song => <button className="btn" disabled={writes.busy} aria-label={`Add ${song.track.name}`} onClick={() => add([song])}>Add</button>} />
     {fits.length > rows && <button className="btn alt" onClick={() => setRows(rows + ROWS)}>Show more</button>}

@@ -22,7 +22,7 @@ export function MakePlaylistDialog({ songs, suggestion, writes, onClose }: Props
       <h2 id="make-title">Make a playlist</h2>
       <p>{songCount(songs.length)} from your current filters go into a new private playlist.{guesses > 0 && ` ${number(guesses)} of them ${guesses === 1 ? 'has' : 'have'} a guessed genre.`}</p>
       <label>Name<input value={name} maxLength={100} required onChange={e => setName(e.target.value)} onFocus={e => e.target.select()} /></label>
-      {!writes.allowed && <p className="dim">Spotify asks for your permission first. Then you come back here.</p>}
+      {!writes.allowed && <p className="dim">Spotify asks for your permission first. Then Sortwave creates the playlist.</p>}
       <div className="bar"><button className="btn">Create playlist</button><button className="btn alt" type="button" onClick={onClose}>Cancel</button></div>
     </form>
   </dialog>;
