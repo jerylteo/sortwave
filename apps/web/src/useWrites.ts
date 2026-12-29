@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { canWrite, LoginNeededError, type SpotifyTrack } from '@sortwave/spotify';
+import { takeAfterLogin, type AfterLogin } from './afterLogin.ts';
 import { setSkipped } from './activity.ts';
 import { remove, rename, undoRemove, type Removed } from './changes.ts';
 import { db, type Playlist, type Settings } from './db.ts';
-import { choosePlaylists, undoChoice, type Chosen } from './lists.ts';
+import { choosePlaylists, isCounted, undoChoice, type Chosen } from './lists.ts';
 import { fileSongs, undoFiling, type Filed } from './filing.ts';
 import { lookUpNewSongs } from './genres.ts';
 import { goToLogin, spotify } from './spotify.ts';
@@ -33,8 +34,9 @@ export interface Writes extends State {
   /** Playlists still to be created, also from an earlier visit. */
   waiting: number;
   allowed: boolean;
-  allow: () => Promise<void>;
   owns: (playlist: Playlist) => boolean;
+  /** Whether it counts in Sortwave. */
+  counts: (playlist: Playlist) => boolean;
   create: (playlists: NewPlaylist[]) => Promise<void>;
   /** Creates playlists and adds to the ones from an earlier split. */
   split: (plan: SplitPlan) => Promise<void>;
@@ -54,7 +56,8 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
   const [state, setState] = useState(IDLE);
   const waiting = useLiveQuery(() => db.writeJobs.count(), []) ?? 0;
   const allowed = canWrite(scope);
-  const allow = () => goToLogin(clientId!, { write: true });
+  /** Asks Spotify for permission. The change runs when the user comes back. */
+  const allow = (then?: AfterLogin) => goToLogin(clientId!, { write: true, then });
 
   /** Runs one change at a time. Work returns what to show after it. Keep is shown when it fails. */
   async function change(work: (report: (message: string) => void) => Promise<Partial<State>>, keep: Partial<State> = {}) {
@@ -74,7 +77,7 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
   }
 
   async function resume() {
-    if (!allowed) return allow();
+    if (!allowed) return allow({ kind: 'resume' });
     await change(async report => ({ created: await runWrites(spotify, report) }));
   }
 
@@ -91,48 +94,64 @@ export function useWrites({ clientId, scope, userId }: Partial<Settings>): Write
     }
   }
 
+  async function split({ create, update }: SplitPlan) {
+    if (!allowed && update.length) return allow({ kind: 'split', create, update: update.map(u => ({ playlistId: u.playlist.id, trackIds: u.trackIds })) });
+    await planPlaylists(create);
+    if (!update.some(u => u.trackIds.length)) return resume();
+    const filed: Filed[] = [];
+    await change(async report => {
+      await addTo(update, filed, report);
+      return { filed, created: create.length ? await runWrites(spotify, report) : [] };
+    }, { filed });
+  }
+
+  const renameTo = (playlist: Playlist, name: string) => change(async report => {
+    report(`Renaming ${playlist.name}`);
+    await rename(spotify, playlist, name);
+    return {};
+  });
+  const removeIt = (playlist: Playlist) => change(async report => {
+    report(`Removing ${playlist.name}`);
+    return { removed: await remove(spotify, playlist) };
+  });
+
+  async function runAfterLogin(then: AfterLogin) {
+    if (then.kind === 'resume') return resume();
+    const ids = then.kind === 'split' ? then.update.map(u => u.playlistId) : [then.playlistId];
+    // The refresh that starts with the page can find that a playlist is gone, or that this is another account.
+    setState({ ...IDLE, busy: true, message: 'Waiting for the refresh to finish' });
+    const found = new Map((await navigator.locks.request('sortwave-sync', () => db.playlists.bulkGet(ids))).filter(p => p !== undefined).map(p => [p.id, p]));
+    if (ids.some(id => !found.has(id))) return setState({ ...IDLE, error: 'The playlist is not in your Spotify library any more, so nothing was changed.' });
+    if (then.kind === 'split') return split({ create: then.create, update: then.update.map(u => ({ playlist: found.get(u.playlistId)!, trackIds: u.trackIds })) });
+    const playlist = found.get(then.playlistId)!;
+    return then.kind === 'rename' ? renameTo(playlist, then.name) : removeIt(playlist);
+  }
+  useEffect(() => {
+    const then = takeAfterLogin();
+    if (then && allowed) void runAfterLogin(then);
+  }, []);
+
   return {
-    ...state, waiting, allowed, allow, resume,
+    ...state, waiting, allowed, resume, split,
     owns: playlist => playlist.ownerId === userId,
+    counts: playlist => isCounted(playlist, userId),
     async create(playlists) {
       await planPlaylists(playlists);
       await resume();
-    },
-    async split({ create, update }) {
-      // Only new playlists are stored to go on after the login.
-      if (!allowed && update.length) return allow();
-      await planPlaylists(create);
-      if (!update.some(u => u.trackIds.length)) return resume();
-      const filed: Filed[] = [];
-      await change(async report => {
-        await addTo(update, filed, report);
-        return { filed, created: await runWrites(spotify, report) };
-      }, { filed });
     },
     async discard() {
       await db.writeJobs.clear();
       setState(IDLE);
     },
-    rename: (playlist, name) => change(async report => {
-      report(`Renaming ${playlist.name}`);
-      await rename(spotify, playlist, name);
-      return {};
-    }),
-    remove: playlist => change(async report => {
-      report(`Removing ${playlist.name}`);
-      return { removed: await remove(spotify, playlist) };
-    }),
+    rename: async (playlist, name) => allowed ? renameTo(playlist, name) : allow({ kind: 'rename', playlistId: playlist.id, name }),
+    remove: async playlist => allowed ? removeIt(playlist) : allow({ kind: 'remove', playlistId: playlist.id }),
     async choose(counted) {
       const chosen = await choosePlaylists(counted, userId);
       if (chosen.added.length || chosen.leftOut.length) setState({ ...IDLE, chosen });
     },
     async file(songs) {
+      if (songs.length) return split({ create: [], update: songs });
       if (!allowed) return allow();
-      const filed: Filed[] = [];
-      await change(async report => {
-        await addTo(songs, filed, report);
-        return { filed };
-      }, { filed });
     },
     async skip(track) {
       await setSkipped(track.id, true);

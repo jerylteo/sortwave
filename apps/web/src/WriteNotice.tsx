@@ -30,7 +30,7 @@ export function WriteNotice({ writes, onDetails }: { writes: Writes; /** Opens t
       <span>{!results.length && error} {playlistCount(waiting)} still to create.{!allowed && ' Spotify needs your permission first.'}</span>
       <span className="actions">
         {/* A login that ran out is handled by the login notice after a refresh. */}
-        <button className="btn" onClick={writes.resume} disabled={loginNeeded}>{allowed ? 'Create now' : 'Allow in Spotify'}</button>
+        <button className="btn" onClick={writes.resume} disabled={loginNeeded}>{allowed ? 'Create now' : 'Allow and create'}</button>
         <button className="btn alt" onClick={writes.discard}>Cancel</button>
       </span>
     </div>}

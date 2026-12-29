@@ -12,7 +12,8 @@ const INBOX_START_MS = 30 * DAY_MS;
 /** Done is a share from 0 to 1, when it is known. */
 export type Report = (message: string, done?: number) => void;
 
-export async function syncLibrary(client: SpotifyClient, report: Report, now = Date.now()): Promise<void> {
+/** Viewed playlists are read even when they do not count. */
+export async function syncLibrary(client: SpotifyClient, report: Report, now = Date.now(), viewed: ReadonlySet<string> = new Set()): Promise<void> {
   const userId = await getUserId(client);
   const previous = await getSetting('userId');
   if (previous && previous !== userId) await wipeLibrary();
@@ -20,7 +21,7 @@ export async function syncLibrary(client: SpotifyClient, report: Report, now = D
   if (!await getSetting('inboxSince')) await saveSettings({ inboxSince: now - INBOX_START_MS });
 
   await syncLiked(client, report, now);
-  await syncPlaylists(client, report, userId);
+  await syncPlaylists(client, report, userId, viewed);
   await removeUnusedTracks();
   await saveSettings({ syncedAt: now });
 }
@@ -67,7 +68,7 @@ async function addNewLiked(client: SpotifyClient): Promise<boolean> {
   return false;
 }
 
-async function syncPlaylists(client: SpotifyClient, report: Report, userId: string): Promise<void> {
+async function syncPlaylists(client: SpotifyClient, report: Report, userId: string, viewed: ReadonlySet<string>): Promise<void> {
   report('Reading playlists');
   const live = await getPlaylists(client);
   // Spotify has answered with an empty list for an account that has playlists, so never delete on that answer.
@@ -87,9 +88,9 @@ async function syncPlaylists(client: SpotifyClient, report: Report, userId: stri
     return merged;
   });
 
-  // Followed playlists that do not count can hold thousands of songs, so leave them unread.
+  // Followed playlists that do not count can hold thousands of songs, so leave them unread until they are looked at.
   // The user's own are always read, because New likes and splits look at them.
-  const changed = merged.filter(p => p.itemsSnapshotId !== p.snapshotId && (p.ownerId === userId || isCounted(p, userId)));
+  const changed = merged.filter(p => p.itemsSnapshotId !== p.snapshotId && (p.ownerId === userId || isCounted(p, userId) || viewed.has(p.id)));
   for (const [i, playlist] of changed.entries()) {
     report(`Reading playlist ${i + 1} of ${changed.length}: ${playlist.name}`, i / changed.length);
     await syncPlaylistItems(client, playlist);

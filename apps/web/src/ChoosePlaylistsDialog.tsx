@@ -39,7 +39,7 @@ export function ChoosePlaylistsDialog({ playlists, userId, busy, onSave, onClose
   return <dialog ref={dialog} onClose={onClose} aria-labelledby="choose-title" className="choose">
     <form action={save}>
       <h2 id="choose-title">Choose playlists</h2>
-      <p>Only the playlists you tick count in Sortwave. Nothing changes in Spotify. Your liked songs always count.</p>
+      <p>Only the playlists you tick count in Sortwave. Nothing changes in Spotify. Your liked songs always count. You can still filter by a playlist you follow without ticking it.</p>
       <input type="search" aria-label="Search playlists" placeholder="Search by name" value={text} onChange={e => setText(e.target.value)} />
       <div className="choose-list">{groups.filter(g => g.shown.length).map(({ title, all, shown }) => <fieldset key={title}>
         <legend>{title} <span className="dim">{number(all.filter(p => picked.has(p.id)).length)} of {number(all.length)}</span></legend>

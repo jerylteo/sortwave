@@ -45,7 +45,9 @@ export function PlaylistsPage({ songs, playlists, everyPlaylist, notices, writes
       <div className="playlist-detail">
         {source.playlist && <div className="bar start">
           {writes.owns(source.playlist) && <button className="btn alt" disabled={writes.busy} onClick={() => setDialog('rename')}>Rename</button>}
-          <button className="btn alt" disabled={writes.busy} onClick={() => writes.choose(new Map([[source.id, false]]))}>Remove from Sortwave</button>
+          {writes.counts(source.playlist)
+            ? <button className="btn alt" disabled={writes.busy} onClick={() => writes.choose(new Map([[source.id, false]]))}>Remove from Sortwave</button>
+            : <button className="btn alt" disabled={writes.busy} onClick={() => writes.choose(new Map([[source.id, true]]))}>Add to Sortwave</button>}
           <button className="btn alt" disabled={writes.busy} onClick={() => setDialog('remove')}>{writes.owns(source.playlist) ? 'Delete from Spotify' : 'Unfollow in Spotify'}</button>
         </div>}
         {source.playlist && writes.owns(source.playlist) && <FitsPanel key={`fits ${source.id}`} playlist={source.playlist} songs={songs} writes={writes} />}
@@ -168,7 +170,7 @@ function MixingDesk({ place, name, songs, playlists, writes }: { place: string; 
     <div className="master">
       <b role="status">{summary(plan, create, updating)}</b>
       <button className="btn" disabled={nothingToDo || writes.busy || writes.waiting > 0} onClick={() => writes.split({ create, update: updating })}>
-        {updating.length && !writes.allowed ? 'Allow changes in Spotify' : buttonLabel(create.length, updating.length)}</button>
+        {updating.length && !writes.allowed ? `Allow and ${buttonLabel(create.length, updating.length).toLowerCase()}` : buttonLabel(create.length, updating.length)}</button>
     </div>
     <div className="bar">
       <h3 ref={songList} tabIndex={-1} className="song-list-title">{focused ? nameOf(focused) : 'All songs'}: {songCount((focused?.songs ?? songs).length)}</h3>

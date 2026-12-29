@@ -83,14 +83,12 @@ export interface Filters {
   text: string;
   /** A 2-letter code, or NO_COUNTRY. */
   country: string;
-  /** When the song was added to the place: a number of days such as "30d", or a year. */
-  added: string;
 }
 /** All of the user's own playlists, or all the ones they follow. */
 export const OWN = 'own';
 export const FOLLOWED = 'followed';
 export const NO_COUNTRY = 'unknown';
-export const NO_FILTERS: Filters = { place: '', source: '', country: '', genre: null, years: null, text: '', added: '' };
+export const NO_FILTERS: Filters = { place: '', source: '', country: '', genre: null, years: null, text: '' };
 
 const groupName = (song: Song) => song.group ?? NO_GROUP;
 /** Stands for songs without a family in the charts. */
@@ -118,26 +116,12 @@ function idsIn(song: Song, place: string): string[] {
   return song.playlistIds.filter(id => id === place);
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** Whether a song was added to a place in a period of the added filter. */
-export function wasAdded(song: Song, period: string, place = '', now = Date.now()): boolean {
-  const at = addedAt(song, place);
-  return period.endsWith('d') ? Date.parse(at) >= now - parseInt(period) * DAY_MS : at.startsWith(period);
-}
-
-/** The years in which songs were added to a place, newest first. Very old playlists have 1970, which means unknown. */
-export const yearsAdded = (songs: Song[], place: string) => countBy(songs, s => {
-  const year = addedAt(s, place).slice(0, 4);
-  return year > '2000' ? year : null;
-}).sort((a, b) => b.id.localeCompare(a.id));
-
 /** Pass skip to leave one filter out, so that a chart does not filter itself. */
 export function filterSongs(songs: Song[], f: Filters, ...skip: (keyof Filters)[]): Song[] {
   const text = f.text.trim().toLowerCase();
   const off = (key: keyof Filters) => skip.includes(key) || !f[key];
   return songs.filter(s =>
     (off('place') || (f.place === 'liked' ? s.liked : idsIn(s, f.place).length > 0))
-    && (off('added') || wasAdded(s, f.added, skip.includes('place') ? '' : f.place))
     && (off('source') || (f.source === 'guess' ? isGuess(s.source) : s.source === f.source))
     && (off('country') || (f.country === NO_COUNTRY ? !s.countries.length : s.countries.includes(f.country)))
     && (off('genre') || matchesGenre(s, f.genre!))

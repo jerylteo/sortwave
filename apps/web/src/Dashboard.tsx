@@ -1,19 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { LOGIN_LIFETIME_MS } from '@sortwave/spotify';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { LOGIN_LIFETIME_MS, type SpotifyTrack } from '@sortwave/spotify';
 import { ActivityDialog } from './ActivityDialog.tsx';
 import { Brand } from './App.tsx';
 import { ChoosePlaylistsDialog } from './ChoosePlaylistsDialog.tsx';
 import { Backdrop } from './Backdrop.tsx';
 import { ExportReminder } from './CorrectionsBar.tsx';
-import { db, DEMO, logOut, type Playlist, type Settings } from './db.ts';
+import { db, DEMO, logOut, type GenreRow, type Liked, type Override, type Playlist, type PlaylistItem, type Settings } from './db.ts';
 import { FirstSync, SetupHelp } from './FirstSync.tsx';
 import { number, playlistCount } from './format.ts';
 import { GenreNotice, GenreProvider } from './GenreNotice.tsx';
 import { newLikes } from './inbox.ts';
-import { buildSongs, familyColor, NO_FILTERS, pickFamily, withoutGonePlace, type Filters, type Song } from './library.ts';
+import { buildSongs, familyColor, FOLLOWED, NO_FILTERS, pickFamily, withoutGonePlace, type Filters, type Song } from './library.ts';
 import { LibraryPage } from './LibraryPage.tsx';
-import { isCounted, listsOf } from './lists.ts';
+import { isCounted, isOffered, listsOf } from './lists.ts';
 import { MixPage } from './MixPage.tsx';
 import { NewLikesPage } from './NewLikesPage.tsx';
 import { PlaylistsPage } from './PlaylistsPage.tsx';
@@ -29,12 +29,20 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const PAGES = { mix: 'Mix', library: 'Library', playlists: 'Playlists', new: 'New likes' } as const;
 
 const NO_SONGS: Song[] = [];
+
+type Stored = [tracks: SpotifyTrack[], liked: Liked[], items: PlaylistItem[], genres: GenreRow[], overrides: Override[], playlists: Playlist[]];
+const songsOf = ([tracks, liked, items, genres, overrides, playlists]: Stored, userId: string | undefined, viewed?: ReadonlySet<string>) =>
+  buildSongs(tracks, liked, items, genres, overrides, listsOf(playlists, userId, viewed));
 const NO_PLAYLISTS: Playlist[] = [];
 
 export interface PageProps {
   songs: Song[];
-  /** The ones that count in Sortwave. */
+  /** The ones that count in Sortwave, and the ones that are looked at now. */
   playlists: Playlist[];
+  /** The ones to filter by. Followed playlists are there even when they do not count. */
+  places: Playlist[];
+  /** Songs of the playlists that are looked at are still being read. */
+  loading: boolean;
   everyPlaylist: Playlist[];
   onChoosePlaylists: () => void;
   /** New likes that wait to be filed. */
@@ -67,10 +75,28 @@ export function Dashboard({ settings }: { settings: Partial<Settings> }) {
   const [moving, setMoving] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
   const everyPlaylist = useLiveQuery(() => db.playlists.toArray(), []) ?? NO_PLAYLISTS;
   const { userId } = settings;
-  const playlists = useMemo(() => everyPlaylist.filter(p => isCounted(p, userId)), [everyPlaylist, userId]);
-  const filters = useMemo(() => withoutGonePlace(chosen, playlists, userId), [chosen, playlists, userId]);
-  const songs = useLiveQuery(async () => buildSongs(...await db.transaction('r', [db.tracks, db.liked, db.playlistItems, db.genres, db.overrides, db.playlists], () =>
-    Promise.all([db.tracks.toArray(), db.liked.toArray(), db.playlistItems.toArray(), db.genres.toArray(), db.overrides.toArray(), db.playlists.toArray().then(all => listsOf(all, userId))]))), [userId]);
+  const places = useMemo(() => everyPlaylist.filter(p => isOffered(p, userId)), [everyPlaylist, userId]);
+  const filters = useMemo(() => withoutGonePlace(chosen, places, userId), [chosen, places, userId]);
+  /** Playlists that are looked at although they do not count. */
+  const place = page === 'playlists' ? detail : page === 'new' ? '' : filters.place;
+  const viewed = useMemo(() => places.filter(p => !isCounted(p, userId) && (place === FOLLOWED || place === p.id)), [places, place, userId]);
+  const playlists = useMemo(() => places.filter(p => isCounted(p, userId) || viewed.includes(p)), [places, viewed, userId]);
+  const stored = useLiveQuery(() => db.transaction('r', [db.tracks, db.liked, db.playlistItems, db.genres, db.overrides, db.playlists], () =>
+    Promise.all([db.tracks.toArray(), db.liked.toArray(), db.playlistItems.toArray(), db.genres.toArray(), db.overrides.toArray(), db.playlists.toArray()])), []);
+  const songs = useMemo(() => stored && songsOf(stored, userId), [stored, userId]);
+  const viewedIds = viewed.map(p => p.id).join();
+  const viewedSongs = useMemo(() => stored && viewedIds ? songsOf(stored, userId, new Set(viewedIds.split(','))) : songs, [stored, songs, userId, viewedIds]);
+
+  // Read what is looked at. Each version is only tried once, so that a playlist that cannot be read does not repeat this forever.
+  const unread = viewed.filter(p => p.itemsSnapshotId !== p.snapshotId).map(p => `${p.id} ${p.snapshotId}`).join();
+  const tried = useRef('');
+  useEffect(() => {
+    if (refresh.error) tried.current = ''; // so that Try again reads them
+    if (!unread || refresh.busy || refresh.error || tried.current === unread) return;
+    tried.current = unread;
+    refresh.runFor(new Set(viewedIds.split(',')));
+  }, [unread, refresh.busy, refresh.error]);
+
   useEffect(() => {
     scrollTo(0, 0);
     document.title = `${PAGES[page]} - Sortwave`;
@@ -79,11 +105,12 @@ export function Dashboard({ settings }: { settings: Partial<Settings> }) {
   const notices = <Notices settings={settings} refresh={refresh} playlists={everyPlaylist} onChoosePlaylists={() => setChoosing(true)} />;
   const family = filters.genre && pickFamily(filters.genre);
   const shownSongs = useDeferredValue(songs) ?? NO_SONGS;
+  const pageSongs = useDeferredValue(viewedSongs) ?? NO_SONGS;
   const skipped = useLiveQuery(() => db.skipped.toCollection().primaryKeys(), []);
   const inbox = useMemo(() => settings.inboxSince && skipped
     ? newLikes(shownSongs, listsOf(everyPlaylist, userId).own, new Set(skipped), settings.inboxSince)
     : [], [shownSongs, everyPlaylist, skipped, settings.inboxSince, userId]);
-  const props: PageProps = { songs: shownSongs, playlists, everyPlaylist, onChoosePlaylists: () => setChoosing(true), inbox, filters, moving, notices, writes, detail, onChange: next => setFilters({ ...filters, ...next }) };
+  const props: PageProps = { songs: pageSongs, playlists, places, loading: !!viewedIds && refresh.busy, everyPlaylist, onChoosePlaylists: () => setChoosing(true), inbox, filters, moving, notices, writes, detail, onChange: next => setFilters({ ...filters, ...next }) };
   const waiting = (list: Song[]) => list.every(s => s.source === 'waiting');
   // Until the genres of the first songs are here, every chart would say that nothing has a genre.
   const firstSync = !refresh.error && !!songs && (waiting(songs) ? refresh.busy || songs.length > 0 : shownSongs.length > 0 && waiting(shownSongs));

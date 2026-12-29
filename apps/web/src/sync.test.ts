@@ -5,7 +5,7 @@ import { SpotifyError, type SpotifyClient } from '@sortwave/spotify';
 import { db, getSetting, logOut, saveSettings, removeOldData } from './db.ts';
 import { lookUpGenres, lookUpNewSongs } from './genres.ts';
 import { buildSongs, filterSongs, NO_COUNTRY, NO_FILTERS } from './library.ts';
-import { choosePlaylists, listsOf, undoChoice } from './lists.ts';
+import { choosePlaylists, isOffered, listsOf, undoChoice } from './lists.ts';
 import { syncLibrary } from './sync.ts';
 
 const DAY = 86_400_000;
@@ -213,4 +213,18 @@ test('takes an own playlist out of Sortwave without a request, and undo brings i
   await undoChoice(chosen);
   expect(await countedIds()).toEqual(['1', '2', '3', '7', '9']);
   expect((await db.activity.toArray()).map(a => a.kind)).toEqual(['hide', 'show']);
+});
+
+test('reads a followed playlist that is looked at, without counting it', async () => {
+  fake.playlists.push({ id: 'theirs', snapshot: 's', items: [song('8')], owner: 'someone' }, { id: 'other', snapshot: 's', items: [song('7')], owner: 'someone' });
+  await syncLibrary(fake as unknown as SpotifyClient, () => {}, NOW, new Set(['theirs']));
+  expect(itemCalls().some(c => c.includes('other'))).toBe(false);
+  expect(await countedIds()).toEqual(['1', '2', '3', '9']);
+  const playlists = await db.playlists.toArray();
+  const songs = buildSongs(await db.tracks.toArray(), await db.liked.toArray(), await db.playlistItems.toArray(), [], [], listsOf(playlists, 'me', new Set(['theirs'])));
+  expect(filterSongs(songs, { ...NO_FILTERS, place: 'followed' }).map(s => s.track.id)).toEqual(['8']);
+  expect(playlists.map(p => isOffered(p, 'me'))).toEqual([true, true, true]);
+  // Taking it out of Sortwave also takes it out of the filter.
+  await db.playlists.update('theirs', { counted: false });
+  expect(isOffered((await db.playlists.get('theirs'))!, 'me')).toBe(false);
 });

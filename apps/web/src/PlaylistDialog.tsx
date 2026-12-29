@@ -11,7 +11,6 @@ export function PlaylistDialog({ action, playlist, writes, onClose }: Props) {
   const own = writes.owns(playlist);
 
   function submit() {
-    if (!writes.allowed) return void writes.allow();
     if (action === 'rename' && !name.trim()) return;
     onClose();
     if (action === 'remove') void writes.remove(playlist);
@@ -25,9 +24,9 @@ export function PlaylistDialog({ action, playlist, writes, onClose }: Props) {
         ? <label>Name<input value={name} maxLength={100} required onChange={e => setName(e.target.value)} onFocus={e => e.target.select()} /></label>
         : <p>{own ? 'This deletes the playlist from your Spotify library.' : 'This removes the playlist from your Spotify library. Its owner keeps it.'} Your liked songs and other playlists don't change. You can undo it until you reload or close Sortwave.</p>}
       {action === 'remove' && <p className="dim">To keep it in Spotify and only take it out of your charts, use Remove from Sortwave instead.</p>}
-      {!writes.allowed && <p className="dim">Spotify asks for your permission first. Then you come back here and choose this again.</p>}
+      {!writes.allowed && <p className="dim">Spotify asks for your permission first. Then Sortwave makes this change.</p>}
       <div className="bar">
-        <button className="btn">{!writes.allowed ? 'Allow in Spotify' : action === 'rename' ? 'Rename' : own ? 'Delete from Spotify' : 'Unfollow in Spotify'}</button>
+        <button className="btn">{!writes.allowed ? action === 'rename' ? 'Allow and rename' : own ? 'Allow and delete' : 'Allow and unfollow' : action === 'rename' ? 'Rename' : own ? 'Delete from Spotify' : 'Unfollow in Spotify'}</button>
         <button className="btn alt" type="button" onClick={onClose}>Cancel</button>
       </div>
     </form>

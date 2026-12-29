@@ -34,7 +34,7 @@ export function NewLikesPage({ songs, playlists, inbox, notices, writes }: PageP
       {inbox.length ? <>
         <div className="bar">
           <p className="dim">Songs with a guessed genre wait until you confirm the genre or file them one by one.</p>
-          <button className="btn" disabled={(writes.allowed && !sure.length) || writes.busy} onClick={() => file(sure)}>{writes.allowed ? `File ${sure.length} sure ${sure.length === 1 ? 'song' : 'songs'}` : 'Allow filing in Spotify'}</button>
+          <button className="btn" disabled={(writes.allowed && !sure.length) || writes.busy} onClick={() => file(sure)}>{!writes.allowed && !sure.length ? 'Allow filing in Spotify' : `${writes.allowed ? 'File' : 'Allow and file'} ${sure.length} sure ${sure.length === 1 ? 'song' : 'songs'}`}</button>
         </div>
         <SongTable songs={inbox.slice(0, rows)} playlistCell={song => <div className="file">
           <select aria-label={`Playlist for ${song.track.name}`} value={target(song)?.id ?? ''} onChange={e => setPicked({ ...picked, [song.track.id]: e.target.value })}>

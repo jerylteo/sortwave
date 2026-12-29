@@ -4,11 +4,15 @@ import { db, type Playlist } from './db.ts';
 /** Your own playlists count until you take them out. The ones you follow count once you add them. */
 export const isCounted = (playlist: Playlist, userId: string | undefined) => playlist.counted ?? playlist.ownerId === userId;
 
+/** Followed playlists can be looked at without counting, unless the user took them out. */
+export const isOffered = (playlist: Playlist, userId: string | undefined) => isCounted(playlist, userId) || (playlist.ownerId !== userId && playlist.counted !== false);
+
 /** What buildSongs has to know about the playlists. */
 export interface Lists { own: Set<string>; leftOut: Set<string> }
-export const listsOf = (playlists: Playlist[], userId: string | undefined): Lists => ({
+/** Viewed playlists are included even when they do not count. */
+export const listsOf = (playlists: Playlist[], userId: string | undefined, viewed: ReadonlySet<string> = new Set()): Lists => ({
   own: new Set(playlists.filter(p => p.ownerId === userId).map(p => p.id)),
-  leftOut: new Set(playlists.filter(p => !isCounted(p, userId)).map(p => p.id)),
+  leftOut: new Set(playlists.filter(p => !isCounted(p, userId) && !viewed.has(p.id)).map(p => p.id)),
 });
 
 /** Playlists that were added to or taken out of Sortwave, as they were before. Undo puts that back. */
