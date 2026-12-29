@@ -9,7 +9,7 @@ import { ExportReminder } from './CorrectionsBar.tsx';
 import { db, DEMO, logOut, type GenreRow, type Liked, type Override, type Playlist, type PlaylistItem, type Settings } from './db.ts';
 import { FirstSync, SetupHelp } from './FirstSync.tsx';
 import { number, playlistCount } from './format.ts';
-import { GenreNotice, GenreProvider } from './GenreNotice.tsx';
+import { GenreProvider } from './GenreNotice.tsx';
 import { newLikes } from './inbox.ts';
 import { buildSongs, familyColor, FOLLOWED, NO_FILTERS, pickFamily, withoutGonePlace, type Filters, type Song } from './library.ts';
 import { LibraryPage } from './LibraryPage.tsx';
@@ -19,11 +19,11 @@ import { NewLikesPage } from './NewLikesPage.tsx';
 import { PlaylistsPage } from './PlaylistsPage.tsx';
 import { forgetSession, goToLogin } from './spotify.ts';
 import { SourceLinks } from './SourceLinks.tsx';
+import { Toasts } from './Toasts.tsx';
 import { Tooltip } from './Tooltip.tsx';
 import { useSessionState } from './useSessionState.ts';
 import { useRefresh, type Refresh } from './useRefresh.ts';
 import { useWrites, type Writes } from './useWrites.ts';
-import { WriteNotice } from './WriteNotice.tsx';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const PAGES = { mix: 'Mix', library: 'Library', playlists: 'Playlists', new: 'New likes' } as const;
@@ -142,7 +142,7 @@ export function Dashboard({ settings }: { settings: Partial<Settings> }) {
     <footer><p className="wrap dim"><button className="link" onClick={() => setShowLog(true)}>Activity</button> shows what you changed with Sortwave. Songs and playlists come from <a href="https://open.spotify.com" target="_blank" rel="noreferrer">Spotify</a>. Genres come from <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a> tags, under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 3.0</a>.</p><SourceLinks /></footer>
     {choosing && <ChoosePlaylistsDialog playlists={everyPlaylist} userId={userId} busy={refresh.busy || writes.busy} onSave={choose} onClose={() => setChoosing(false)} />}
     {showLog && <ActivityDialog onClose={() => setShowLog(false)} />}
-    <div className="toasts"><WriteNotice writes={writes} onDetails={() => setShowLog(true)} /><GenreNotice onDetails={() => setShowLog(true)} /></div>
+    <Toasts writes={writes} onDetails={() => setShowLog(true)} />
     <Tooltip />
   </GenreProvider>;
 }
