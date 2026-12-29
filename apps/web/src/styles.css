@@ -34,6 +34,9 @@ button { cursor: pointer; }
 .btn.alt:hover { background: var(--well); }
 .btn:disabled { background: var(--well); border-color: var(--line); color: var(--dim); cursor: not-allowed; }
 select, input { min-height: 44px; width: 100%; padding: 0 12px; border: 1px solid var(--field); border-radius: 8px; background: var(--well); font-size: 16px; }
+/* The browser puts its own arrow against the edge. This one is as far from it as the text: 12px. */
+select { appearance: none; padding-right: 32px; text-overflow: ellipsis; background: linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 17px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--ink) 50%) right 12px center / 5px 5px no-repeat, var(--well); }
+@media (forced-colors: active) { select { appearance: auto; padding-right: 12px; } }
 ::placeholder { color: var(--dim); opacity: 1; }
 label { display: grid; gap: 6px; font-weight: 600; }
 
