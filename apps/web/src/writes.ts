@@ -9,12 +9,9 @@ export interface NewPlaylist { name: string; trackIds: string[]; /** Set when it
 /** Saves the playlists to create. Nothing goes to Spotify until runWrites. */
 export async function planPlaylists(playlists: NewPlaylist[], now = Date.now()): Promise<void> {
   const taken = new Set([...await db.playlists.toArray(), ...await db.writeJobs.toArray()].map(p => p.name));
-  const jobs: WriteJob[] = playlists.filter(p => p.trackIds.length).map(({ name, trackIds, splitKey }, i) => {
-    const free = freeName(name, taken);
-    taken.add(free);
+  const jobs: WriteJob[] = withFreeNames(playlists.filter(p => p.trackIds.length), taken).map(({ name, trackIds, splitKey }, i) =>
     // One millisecond apart, so that they are created in this order.
-    return { id: crypto.randomUUID().slice(0, 8), createdAt: now + i, name: free, trackIds: [...new Set(trackIds)], started: false, playlistId: null, splitKey };
-  });
+    ({ id: crypto.randomUUID().slice(0, 8), createdAt: now + i, name, trackIds: [...new Set(trackIds)], started: false, playlistId: null, splitKey }));
   await db.writeJobs.bulkAdd(jobs);
 }
 
@@ -26,6 +23,16 @@ export function freeName(name: string, taken: Set<string>): string {
     const candidate = [...short].slice(0, NAME_LIMIT - suffix.length).join('') + suffix;
     if (!taken.has(candidate)) return candidate;
   }
+}
+
+/** The playlists with the names they get in Spotify. */
+export function withFreeNames(playlists: NewPlaylist[], names: Iterable<string>): NewPlaylist[] {
+  const taken = new Set(names);
+  return playlists.map(p => {
+    const name = freeName(p.name, taken);
+    taken.add(name);
+    return { ...p, name };
+  });
 }
 
 /** Creates every planned playlist, or goes on where it stopped. Returns the finished ones. */
