@@ -197,7 +197,8 @@ progress { width: 100%; height: 12px; accent-color: var(--ice); }
 /* The meter has 20 lights of 8px, LIGHTS in PlaylistsPage.tsx. */
 .desk { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; background: var(--vinyl); border-radius: 12px; padding: 12px; }
 .channel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 8px 6px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); text-align: center; }
-.channel[data-focus=true] { border-color: var(--ice); }
+.channel[data-shown=true] { border-color: var(--ice); box-shadow: inset 0 0 0 1px var(--ice); background: var(--well); }
+.channel:has(.link:hover) { background: var(--well); }
 .channel-count { font: 700 24px/1 var(--display); }
 .channel-meter { position: relative; width: 38px; height: 160px; border-radius: 4px; background: repeating-linear-gradient(to top, var(--hairline) 0 6px, var(--vinyl) 6px 8px); }
 .channel-meter i { position: absolute; inset: auto 0 0; height: calc(var(--lights) * 8px); border-radius: 0 0 4px 4px; background: repeating-linear-gradient(to top, var(--c) 0 6px, var(--vinyl) 6px 8px); transition: opacity .2s; }
@@ -209,6 +210,11 @@ progress { width: 100%; height: 12px; accent-color: var(--ice); }
 span.switch { border-color: transparent; font-weight: 400; }
 .channel .btn { width: 100%; padding: 0 4px; font-size: 14px; }
 .channel .link { min-height: 44px; font-size: 14px; }
+/* A click anywhere on the card shows or hides its songs, except on its other buttons. */
+.channel .link::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
+.channel .link[aria-pressed=true]::before { content: '✓ ' / ''; display: inline-block; white-space: pre; }
+.channel .btn, .channel button.switch { position: relative; z-index: 1; }
+.go-to-songs { min-height: 44px; }
 .switch[aria-pressed=mixed] { border-color: var(--c); color: var(--ink); }
 .level-bar h3 { flex: 1 1 200px; outline: none; scroll-margin-top: 84px; }
 /* Stays in view while the genres above it scroll. */
@@ -299,6 +305,8 @@ dialog.choose { width: min(560px, calc(100vw - 32px)); }
   .actions { justify-content: flex-start; padding-top: 4px; }
 }
 @media (max-width: 420px) { .brand img { display: none; } }
+/* No room for the check mark beside the text here. The frame and fill still show the choice. */
+@media (min-width: 370.02px) and (max-width: 440px) { .channel .link[aria-pressed=true]::before { content: none; } }
 @media (max-width: 370px) {
   .top .wrap { gap: 6px; }
   .top .btn { padding: 0 5px; font-size: 13px; }
