@@ -10,7 +10,7 @@ import { db, getSetting, removeOldData, saveSettings } from './db.ts';
 import type { GenrePick, Song, Source } from './library.ts';
 import { songsThatFit } from './fits.ts';
 import { changeGenre, joinChanges, othersByArtist, undoGenre } from './genreChanges.ts';
-import { cardsOf, channelsOf, countOn, isOn, matchEarlier, planSplit, switchAll, type SplitChoices } from './split.ts';
+import { cardsOf, channelsOf, countOn, isOn, matchEarlier, planSplit, shownCards, songsIn, switchAll, type SplitChoices } from './split.ts';
 import { freeName, planPlaylists, runWrites } from './writes.ts';
 
 /** Keeps playlists like Spotify. failOn makes one request fail, before or after it took effect. */
@@ -186,6 +186,18 @@ test('a card counts the playlists it was split into', () => {
   expect(countOn(parted!, start)).toEqual({ on: 1, of: 2 });
   expect(countOn(parted!, switchAll(parted!.channels, true, start))).toEqual({ on: 2, of: 2 });
   expect(cardsOf(trance, family, [family]).map(c => c.key)).toEqual(['exact|trance', 'group|Psytrance']);
+});
+
+test('lists the songs of every genre picked on the desk, in the order of the playlist', () => {
+  const make = (id: string, group: string) => song(id, group);
+  const list = [make('1', 'Trance'), make('2', 'Disco'), make('3', 'Trance'), make('4', 'Rock')];
+  const cards = cardsOf(list, null, []);
+  const ids = (shown: string[] | null) => songsIn(shownCards(cards, shown), list).map(s => s.track.id);
+  const key = (id: string) => cards.find(c => c.songs.some(s => s.track.id === id))!.key;
+  expect(ids(null)).toEqual(['1', '3']);
+  expect(ids([key('2'), key('1')])).toEqual(['1', '2', '3']);
+  expect(ids([])).toEqual(['1', '2', '3', '4']);
+  expect(ids(['gone'])).toEqual(['1', '3']);
 });
 
 test('skipping a new like can be undone and shows in the log', async () => {

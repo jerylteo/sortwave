@@ -39,6 +39,19 @@ export function cardsOf(songs: Song[], below: GenrePick | null, opened: GenrePic
 /** Every playlist that the split can make, biggest first. */
 export const channelsOf = (songs: Song[], opened: GenrePick[] = []) => sortCards(cardsOf(songs, null, opened).flatMap(c => c.channels));
 
+/** The cards whose songs are listed. Starts with the first card, also when the chosen ones are gone after a genre change. */
+export function shownCards(cards: Card[], shown: string[] | null): Card[] {
+  const found = cards.filter(c => shown?.includes(c.key));
+  return found.length || shown?.length === 0 ? found : cards.slice(0, 1);
+}
+
+/** The songs of these cards in the order of the full list, or all songs when there are no cards. */
+export function songsIn(cards: Card[], songs: Song[]): Song[] {
+  if (!cards.length) return songs;
+  const inside = new Set(cards.flatMap(c => c.songs));
+  return songs.filter(s => inside.has(s));
+}
+
 export interface SplitChoices {
   /** Channels the user switched on or off, by key. */
   switched: Record<string, boolean>;
