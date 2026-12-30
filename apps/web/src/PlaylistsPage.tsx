@@ -12,7 +12,7 @@ import { SongTable } from './SongTable.tsx';
 import { cardsOf, channelsOf, countOn, goesIn, isWeak, planSplit, shownCards, songsIn, switchAll, matchEarlier, type Card, type Channel, type SplitChoices } from './split.ts';
 import { useSessionState } from './useSessionState.ts';
 import type { Writes } from './useWrites.ts';
-import type { NewPlaylist } from './writes.ts';
+import { withFreeNames, type NewPlaylist } from './writes.ts';
 
 const LIGHTS = 20;
 const LIKED = 'liked';
@@ -95,6 +95,8 @@ function MixingDesk({ place, name, songs, playlists, writes }: { place: string; 
   const earlier = matchEarlier(plan, links, playlists.filter(p => p.id !== place && writes.owns(p)), songs);
   const { create, update } = newCopies ? { create: plan, update: [] } : earlier;
   const updating = update.filter(u => u.trackIds.length);
+  // The same names that Spotify gets, also when a name is taken.
+  const creating = withFreeNames(create, playlists.map(p => p.name));
   const nothingToDo = !create.length && !updating.length;
   const planned = new Set(plan.flatMap(p => p.trackIds));
   const guesses = songs.filter(s => planned.has(s.track.id) && isGuess(s.source)).length;
@@ -173,7 +175,13 @@ function MixingDesk({ place, name, songs, playlists, writes }: { place: string; 
       <span>Add new songs to the {playlistCount(earlier.update.length)} you already have from this split, instead of making new copies</span></label>}
     <p className="dim">{plan.length ? `${here ? 'The count below is for all genres, not only the ones shown here. ' : ''}${guesses ? `${number(guesses)} of the songs use a guessed genre. ` : ''}${name} keeps all ${songCount(songs.length)}.` : 'Nothing changes until you create.'}</p>
     <div className="master">
-      <b role="status">{summary(plan, create, updating)}</b>
+      <div className="planned">
+        <b role="status">{summary(plan, create, updating)}</b>
+        {!nothingToDo && <div className="planned-lists" role="group" aria-label="Playlists in this split" tabIndex={0}>
+          <PlannedList title={updating.length ? 'New playlists' : null} items={creating.map(p => ({ key: p.splitKey!, name: p.name, count: p.trackIds.length }))} />
+          <PlannedList title={create.length ? 'Add to' : null} sign="+" items={updating.map(u => ({ key: u.playlist.id, name: u.playlist.name, count: u.trackIds.length }))} />
+        </div>}
+      </div>
       <button className="btn" disabled={nothingToDo || writes.busy || writes.waiting > 0} onClick={() => writes.split({ create, update: updating })}>
         {updating.length && !writes.allowed ? `Allow and ${buttonLabel(create.length, updating.length).toLowerCase()}` : buttonLabel(create.length, updating.length)}</button>
     </div>
@@ -188,6 +196,15 @@ function MixingDesk({ place, name, songs, playlists, writes }: { place: string; 
       return <button className="btn alt" aria-label={`${out ? 'Put back' : 'Leave out'} ${song.track.name}`} onClick={() => leaveOut(song)}>{out ? 'Put back' : 'Leave out'}</button>;
     }} />
   </section>;
+}
+
+/** Names each playlist that the split makes or adds to. The title is only needed when there are both. */
+function PlannedList({ title, sign = '', items }: { title: string | null; sign?: string; items: { key: string; name: string; count: number }[] }) {
+  if (!items.length) return null;
+  return <>
+    {title && <p className="small dim">{title}</p>}
+    <ul>{items.map(({ key, name, count }) => <li key={key}><span>{name}</span> <span className="dim count">{sign}{number(count)}<span className="sr-only"> {count === 1 ? 'song' : 'songs'}</span></span></li>)}</ul>
+  </>;
 }
 
 function summary(plan: NewPlaylist[], create: NewPlaylist[], update: { trackIds: string[] }[]): string {

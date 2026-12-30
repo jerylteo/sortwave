@@ -219,7 +219,12 @@ span.switch { border-color: transparent; font-weight: 400; }
 .level-bar h3 { flex: 1 1 200px; outline: none; scroll-margin-top: 84px; }
 /* Stays in view while the genres above it scroll. */
 .master { position: sticky; bottom: 12px; z-index: 5; border: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; background: var(--well); border-radius: 12px; padding: 16px 18px; }
-.master > b { flex: 1 1 300px; }
+.planned { flex: 1 1 300px; min-width: 0; display: grid; gap: 10px; }
+/* The height cuts a row in half, which shows that there is more to scroll to. */
+.planned-lists { display: grid; gap: 8px; max-height: min(142px, 26vh); overflow-y: auto; }
+.planned-lists ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.planned-lists li { display: flex; gap: 8px; min-width: 0; max-width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 3px 10px; font-size: 14px; }
+.planned-lists li > span:first-child { overflow-wrap: anywhere; }
 .song-list-title { scroll-margin-top: 84px; outline: none; }
 .notice.good { border-color: var(--ice); }
 
@@ -273,7 +278,9 @@ dialog.choose { width: min(560px, calc(100vw - 32px)); }
   .toasts .notice > span:first-child { flex-basis: 100%; max-height: 4.5em; }
   body:has(.toasts .notice) .master { position: static; }
   .master { bottom: 76px; padding: 10px 12px; gap: 8px 12px; }
-  .master > b { flex: 1 1 90px; }
+  .planned { flex-basis: 100%; gap: 8px; }
+  .planned-lists { max-height: 88px; }
+  .master .btn { width: 100%; }
   .desk { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px; }
   .channel { display: grid; grid-template-columns: 34px minmax(0, 1fr) 84px 72px; gap: 0 8px; padding: 6px 6px 6px 12px; text-align: start; align-items: center; }
   .channel-count { font-size: 18px; grid-row: 1 / 3; }
