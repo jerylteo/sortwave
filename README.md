@@ -10,13 +10,13 @@ See your Spotify liked songs and playlists by genre.
 
 - **Charts your library** by genre, release year, playlist and the country of the artist.
 - **Counts the playlists you choose.** It starts with your own. Add the ones you follow, or take any out, without changing Spotify.
-- **Splits a mixed playlist** into new private playlists by genre. The original stays as it is.
+- **Splits a mixed playlist** into new private playlists by genre. You see and change them before they are created, and the original stays as it is.
 - **Adds to an earlier split** when the playlist has new songs, so you do not start over.
 - **Suggests songs** from your own library that would fit a playlist.
 - **Files new likes** into the playlist that fits their genre.
 - **Shows how each genre was found**, so you can tell a fact from a guess, and lets you change it.
 
-![The Playlists page, where each genre of a playlist can become a playlist of its own](docs/images/playlists.jpg)
+![The Playlists page, where picked genres filter the songs and can become playlists of their own](docs/images/playlists.jpg)
 
 Spotify does not share genres, so Sortwave looks them up in one file built from [MusicBrainz](https://musicbrainz.org) tags. Coverage depends on your taste: songs that nobody has tagged there stay "Not sorted" until you set a genre.
 
