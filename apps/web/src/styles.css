@@ -194,38 +194,40 @@ progress { width: 100%; height: 12px; accent-color: var(--ice); }
 .activity time { white-space: nowrap; }
 .activity ul { display: grid; gap: 8px; margin: 0; padding: 8px 0 16px 20px; }
 
-/* The meter has 20 lights of 8px, LIGHTS in PlaylistsPage.tsx. */
+/* The meter has 12 lights of 8px, LIGHTS in PlaylistsPage.tsx. */
 .desk { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; background: var(--vinyl); border-radius: 12px; padding: 12px; }
-.channel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 8px 6px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); text-align: center; }
-.channel[data-shown=true] { border-color: var(--ice); box-shadow: inset 0 0 0 1px var(--ice); background: var(--well); }
-.channel:has(.link:hover) { background: var(--well); }
+.channel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 8px 8px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); text-align: center; }
+.channel:has(.channel-name:hover) { background: var(--well); }
+.channel[data-picked=true] { border-color: var(--ice); box-shadow: inset 0 0 0 1px var(--ice); background: var(--well); }
 .channel-count { font: 700 24px/1 var(--display); }
-.channel-meter { position: relative; width: 38px; height: 160px; border-radius: 4px; background: repeating-linear-gradient(to top, var(--hairline) 0 6px, var(--vinyl) 6px 8px); }
-.channel-meter i { position: absolute; inset: auto 0 0; height: calc(var(--lights) * 8px); border-radius: 0 0 4px 4px; background: repeating-linear-gradient(to top, var(--c) 0 6px, var(--vinyl) 6px 8px); transition: opacity .2s; }
-.channel[data-on=false] i { opacity: .25; }
-.channel-name { font-weight: 600; font-size: 15px; line-height: 1.2; min-height: 36px; display: grid; place-items: center; }
-.switch { display: grid; place-items: center; width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: none; font-size: 14px; font-weight: 600; color: var(--dim); }
-.switch[aria-pressed=true] { background: var(--c); border-color: var(--c); color: var(--on); }
-.switch:disabled { cursor: not-allowed; }
-span.switch { border-color: transparent; font-weight: 400; }
-.channel .btn { width: 100%; padding: 0 4px; font-size: 14px; }
-.channel .link { min-height: 44px; font-size: 14px; }
-/* A click anywhere on the card shows or hides its songs, except on its other buttons. */
-.channel .link::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
-.channel .link[aria-pressed=true]::before { content: '✓ ' / ''; display: inline-block; white-space: pre; }
-.channel .btn, .channel button.switch { position: relative; z-index: 1; }
-.go-to-songs { min-height: 44px; }
-.switch[aria-pressed=mixed] { border-color: var(--c); color: var(--ink); }
+.channel-meter { position: relative; width: 38px; height: 96px; border-radius: 4px; background: repeating-linear-gradient(to top, var(--hairline) 0 6px, var(--vinyl) 6px 8px); }
+.channel-meter i { position: absolute; inset: auto 0 0; height: calc(var(--lights) * 8px); border-radius: 0 0 4px 4px; background: repeating-linear-gradient(to top, var(--c) 0 6px, var(--vinyl) 6px 8px); }
+.channel-name { border: 0; background: none; padding: 0; font-weight: 600; font-size: 15px; line-height: 1.2; min-height: 36px; width: 100%; }
+/* A click anywhere on the card picks the genre, except on its other button. */
+.channel-name::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
+/* The tick box in the corner shows that a card can be picked. */
+.channel-name::before { content: ''; position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; border: 2px solid var(--field); border-radius: 5px; font: 800 15px/16px var(--body); color: var(--vinyl); text-align: center; }
+.channel-name[aria-pressed=true]::before { content: '✓' / ''; background: var(--ice); border-color: var(--ice); }
+.channel-name[aria-pressed=mixed]::before { content: '–' / ''; border-color: var(--ice); color: var(--ice); }
+.channel .btn { position: relative; z-index: 1; width: 100%; margin-top: auto; padding: 0 4px; font-size: 14px; }
 .level-bar h3 { flex: 1 1 200px; outline: none; scroll-margin-top: 84px; }
-/* Stays in view while the genres above it scroll. */
-.master { position: sticky; bottom: 12px; z-index: 5; border: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; background: var(--well); border-radius: 12px; padding: 16px 18px; }
-.planned { flex: 1 1 300px; min-width: 0; display: grid; gap: 10px; }
-/* The height cuts a row in half, which shows that there is more to scroll to. */
-.planned-lists { display: grid; gap: 8px; max-height: min(142px, 26vh); overflow-y: auto; }
-.planned-lists ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.planned-lists li { display: flex; gap: 8px; min-width: 0; max-width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 3px 10px; font-size: 14px; }
-.planned-lists li > span:first-child { overflow-wrap: anywhere; }
-.song-list-title { scroll-margin-top: 84px; outline: none; }
+/* Heads the song list. While genres are picked it stays in view on big screens. */
+.pick-bar { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; justify-content: space-between; min-height: 44px; }
+.pick-bar h3 { flex: 1 1 200px; outline: none; }
+.pick-bar h3 .small { font: 400 14px/1.4 var(--body); }
+.pick-bar[data-picked=true] { position: sticky; bottom: 12px; z-index: 5; background: var(--well); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 10px 18px; }
+
+dialog.preview-dialog { width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
+.preview-dialog[open] { display: grid; gap: 14px; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.preview-dialog h2 { outline: none; }
+.preview-list { display: grid; gap: 12px; align-content: start; overflow-y: auto; min-height: 0; }
+.planned { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.planned-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; overflow-wrap: anywhere; }
+.planned summary { cursor: pointer; font-weight: 600; min-height: 44px; align-content: center; }
+.planned ul { list-style: none; padding: 0; }
+.planned li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--hairline); overflow-wrap: anywhere; }
+.planned li b { font-weight: 600; }
+.planned li[data-out=true] b { text-decoration: line-through; color: var(--dim); }
 .notice.good { border-color: var(--ice); }
 
 table { width: 100%; border-collapse: collapse; }
@@ -276,19 +278,16 @@ dialog.choose { width: min(560px, calc(100vw - 32px)); }
   .toasts { bottom: 80px; }
   .toast:has(~ .toast .notice) { display: none; }
   .toasts .notice > span:first-child { flex-basis: 100%; max-height: 4.5em; }
-  body:has(.toasts .notice) .master { position: static; }
-  .master { bottom: 76px; padding: 10px 12px; gap: 8px 12px; }
-  .planned { flex-basis: 100%; gap: 8px; }
-  .planned-lists { max-height: 88px; }
-  .master .btn { width: 100%; }
+  .pick-bar[data-picked=true] { position: static; }
+  .pick-bar .bar, .pick-bar .bar .btn:last-child { flex: 1 1 auto; }
   .desk { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px; }
-  .channel { display: grid; grid-template-columns: 34px minmax(0, 1fr) 84px 72px; gap: 0 8px; padding: 6px 6px 6px 12px; text-align: start; align-items: center; }
-  .channel-count { font-size: 18px; grid-row: 1 / 3; }
+  .channel { display: grid; grid-template-columns: 22px 34px minmax(0, 1fr) 112px; gap: 0 10px; padding: 6px 6px 6px 14px; min-height: 58px; text-align: start; align-items: center; }
+  .channel-count { font-size: 18px; grid-column: 2; }
   .channel-meter { display: none; }
-  .channel-name { min-height: 0; place-items: center start; }
-  .channel .link { grid-column: 2; grid-row: 2; min-height: 28px; }
-  .channel .btn { grid-column: 3; grid-row: 1 / 3; padding: 0 2px; font-size: 13px; }
-  .channel .switch { grid-column: 4; grid-row: 1 / 3; font-size: 13px; }
+  .channel-name { min-height: 0; text-align: start; }
+  .channel-name:last-child { grid-column: 3 / -1; }
+  .channel-name::before { top: calc(50% - 10px); left: 14px; }
+  .channel .btn { margin: 0; }
   .channel::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; border-radius: 8px 0 0 8px; background: var(--c); }
   body { padding-bottom: 64px; }
   .brand { margin-right: auto; }
@@ -313,17 +312,13 @@ dialog.choose { width: min(560px, calc(100vw - 32px)); }
 }
 @media (max-width: 420px) { .brand img { display: none; } }
 /* No room for the check mark beside the text here. The frame and fill still show the choice. */
-@media (min-width: 370.02px) and (max-width: 440px) { .channel .link[aria-pressed=true]::before { content: none; } }
 @media (max-width: 370px) {
   .top .wrap { gap: 6px; }
   .top .btn { padding: 0 5px; font-size: 13px; }
   .brand { font-size: 15px; }
   .top nav a { padding: 0 4px; }
   .badge { margin-left: 4px; padding: 0 5px; }
-  .channel { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); gap: 4px 8px; }
-  .channel-count { grid-row: 1; }
-  .channel .link { grid-column: 3; grid-row: 1; min-height: 44px; text-align: center; }
-  .channel .btn { grid-column: 2; grid-row: 2; }
-  .channel .switch { grid-column: 3; grid-row: 2; }
+  .channel { grid-template-columns: 20px 30px minmax(0, 1fr) 92px; gap: 0 8px; }
+  .channel .btn { font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

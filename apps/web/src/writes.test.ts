@@ -10,7 +10,7 @@ import { db, getSetting, removeOldData, saveSettings } from './db.ts';
 import type { GenrePick, Song, Source } from './library.ts';
 import { songsThatFit } from './fits.ts';
 import { changeGenre, joinChanges, othersByArtist, undoGenre } from './genreChanges.ts';
-import { cardsOf, channelsOf, countOn, isOn, matchEarlier, planSplit, shownCards, songsIn, switchAll, type SplitChoices } from './split.ts';
+import { cardKey, cardsOf, matchEarlier, planSplit, songsIn, togglePick, type Pick } from './split.ts';
 import { freeName, planPlaylists, runWrites } from './writes.ts';
 
 /** Keeps playlists like Spotify. failOn makes one request fail, before or after it took effect. */
@@ -159,45 +159,38 @@ test('forgets playlists that were not created within a week', async () => {
 const song = (id: string, group: string | null, source: Source = 'track'): Song => ({
   track: { id, uri: '', name: id, isrc: null, artists: [], album: '', releaseYear: null }, liked: false, likedAt: null, countries: [], playlistIds: [], ownIds: [], leftOutIds: [], addedTo: new Map(), genre: group?.toLowerCase() ?? null, group, source,
 });
-const songs = [
-  ...ids(4).map(id => song(id, 'House')), ...ids(2, 10).map(id => song(id, 'Techno')), song('weak', 'House', 'inferred'), song('none', null, 'none'),
-];
-const plan = (more: Partial<SplitChoices> = {}) =>
-  planSplit({ id: 'g', name: 'Gym' }, channelsOf(songs), { switched: {}, leftOut: new Set(), includeWeak: false, ...more });
+const family = (id: string): Pick => ({ kind: 'family', id });
 
-test('splits by genre, without small genres, weak guesses and unsorted songs', () => {
-  expect(plan()).toEqual([{ name: 'Gym: House', trackIds: ids(4), splitKey: 'g|family|House' }]);
-  expect(plan({ includeWeak: true, leftOut: new Set(['t0']) })).toEqual([{ name: 'Gym: House', trackIds: ['t1', 't2', 't3', 'weak'], splitKey: 'g|family|House' }]);
-  expect(plan({ switched: { 'family|House': false, 'family|Techno': true } })).toEqual([{ name: 'Gym: Techno', trackIds: ids(2, 10), splitKey: 'g|family|Techno' }]);
+test('makes a playlist of every picked genre, with guesses and unsorted songs', () => {
+  const songs = [...ids(2, 10).map(id => song(id, 'Techno')), ...ids(3).map(id => song(id, 'House')), song('weak', 'House', 'inferred'), song('none', null, 'none')];
+  expect(planSplit({ id: 'g', name: 'Gym' }, songs, [])).toEqual([]);
+  expect(planSplit({ id: 'g', name: 'Gym' }, songs, [null, family('Techno'), family('House'), family('Trance')])).toEqual([
+    { name: 'Gym: House', trackIds: [...ids(3), 'weak'], splitKey: 'g|family|House' },
+    { name: 'Gym: Techno', trackIds: ids(2, 10), splitKey: 'g|family|Techno' },
+    { name: 'Gym: Not sorted', trackIds: ['none'], splitKey: 'g|unsorted' },
+  ]);
+});
+
+test('shows subgenres, and never picks a genre together with its subgenres', () => {
   const trance = ['trance', 'psytrance', 'full-on', 'full-on'].map((genre, i) => ({ ...song(`${genre}${i}`, i ? 'Psytrance' : 'Trance'), genre }));
-  const names = (...opened: GenrePick[]) => channelsOf(trance, opened).map(c => `${c.key} ${c.songs.length}`);
-  expect(names()).toEqual(['family|Trance 4']);
-  expect(names({ kind: 'family', id: 'Trance' })).toEqual(['group|Psytrance 3', 'exact|trance 1']);
-  expect(names({ kind: 'family', id: 'Trance' }, { kind: 'group', id: 'Psytrance' })).toEqual(['genre|full-on 2', 'exact|psytrance 1', 'exact|trance 1']);
+  const keys = (below: Pick) => cardsOf(trance, below).map(c => `${cardKey(c.pick)} ${c.songs.length}`);
+  expect(keys(null)).toEqual(['family|Trance 4']);
+  expect(keys(family('Trance'))).toEqual(['group|Psytrance 3', 'exact|trance 1']);
+  const psytrance: Pick = { kind: 'group', id: 'Psytrance' };
+  expect(keys(psytrance)).toEqual(['genre|full-on 2', 'exact|psytrance 1']);
+
+  const below = togglePick(togglePick([family('Rock'), family('Trance')], { kind: 'genre', id: 'full-on' }), { kind: 'exact', id: 'psytrance' });
+  expect(below.map(cardKey)).toEqual(['family|Rock', 'genre|full-on', 'exact|psytrance']);
+  expect(planSplit({ id: 'g', name: 'Gym' }, trance, below).map(p => p.trackIds.length)).toEqual([2, 1]);
+  expect(togglePick(below, psytrance).map(cardKey)).toEqual(['family|Rock', 'group|Psytrance']);
+  expect(togglePick([psytrance, null], null).map(cardKey)).toEqual(['group|Psytrance']);
 });
 
-test('a card counts the playlists it was split into', () => {
-  const trance = ['trance', 'trance', 'trance', 'psytrance', 'full-on'].map((genre, i) => ({ ...song(`${genre}${i}`, i > 2 ? 'Psytrance' : 'Trance'), genre }));
-  const family: GenrePick = { kind: 'family', id: 'Trance' };
-  const start: SplitChoices = { switched: {}, leftOut: new Set(), includeWeak: false };
-  const [whole] = cardsOf(trance, null, []);
-  expect(countOn(whole!, start)).toEqual({ on: 1, of: 1 });
-  const [parted] = cardsOf(trance, null, [family]);
-  expect(countOn(parted!, start)).toEqual({ on: 1, of: 2 });
-  expect(countOn(parted!, switchAll(parted!.channels, true, start))).toEqual({ on: 2, of: 2 });
-  expect(cardsOf(trance, family, [family]).map(c => c.key)).toEqual(['exact|trance', 'group|Psytrance']);
-});
-
-test('lists the songs of every genre picked on the desk, in the order of the playlist', () => {
-  const make = (id: string, group: string) => song(id, group);
-  const list = [make('1', 'Trance'), make('2', 'Disco'), make('3', 'Trance'), make('4', 'Rock')];
-  const cards = cardsOf(list, null, []);
-  const ids = (shown: string[] | null) => songsIn(shownCards(cards, shown), list).map(s => s.track.id);
-  const key = (id: string) => cards.find(c => c.songs.some(s => s.track.id === id))!.key;
-  expect(ids(null)).toEqual(['1', '3']);
-  expect(ids([key('2'), key('1')])).toEqual(['1', '2', '3']);
-  expect(ids([])).toEqual(['1', '2', '3', '4']);
-  expect(ids(['gone'])).toEqual(['1', '3']);
+test('lists the songs of every picked genre in the order of the playlist', () => {
+  const list = [song('1', 'Trance'), song('2', 'Disco'), song('3', 'Trance'), song('4', null)];
+  const listed = (...picked: Pick[]) => songsIn(picked, list).map(s => s.track.id);
+  expect(listed(family('Trance'))).toEqual(['1', '3']);
+  expect(listed(null, family('Trance'))).toEqual(['1', '3', '4']);
 });
 
 test('skipping a new like can be undone and shows in the log', async () => {
@@ -207,11 +200,6 @@ test('skipping a new like can be undone and shows in the log', async () => {
   await setSkipped('x', false);
   expect(await db.skipped.count()).toBe(0);
   expect((await db.activity.toArray()).map(describe)).toEqual(['Skipped x', 'Put x back in New likes']);
-});
-
-test('never switches on a channel without songs to move', () => {
-  const [house] = channelsOf([song('a', 'House', 'name')]);
-  expect(isOn(house!, { switched: { 'family|House': true }, leftOut: new Set(), includeWeak: false })).toBe(false);
 });
 
 test('renames, removes and brings back a playlist with its songs', async () => {

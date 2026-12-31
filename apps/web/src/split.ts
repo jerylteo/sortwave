@@ -1,93 +1,57 @@
-import { branchesOf, keyOf, levelOf, pickName, type Branch } from './genreTree.ts';
-import { familyName, filterSongs, NO_FILTERS, type GenrePick, type Song, type Source } from './library.ts';
+import { branchesOf, keyOf, levelOf, pathTo, pickName, samePick } from './genreTree.ts';
+import { filterSongs, NO_FILTERS, type GenrePick, type Song, type Source } from './library.ts';
 import type { Playlist, Split } from './db.ts';
 import { freeName, type NewPlaylist } from './writes.ts';
 
-export interface Channel {
-  key: string;
-  /** Null holds the songs that cannot be sorted. They stay out of the split. */
-  pick: GenrePick | null;
-  songs: Song[];
-}
-const UNSORTED = 'unsorted';
+/** A genre to show and to make a playlist from. Null stands for the songs that cannot be sorted. */
+export type Pick = GenrePick | null;
+export interface Card { pick: Pick; songs: Song[] }
+
+export const NOT_SORTED = 'Not sorted';
+export const cardKey = (pick: Pick) => pick ? keyOf(pick) : 'unsorted';
 
 /** Genres taken from the artist's other songs or from the artist's name alone. */
 const WEAK: Source[] = ['inferred', 'name'];
 export const isWeak = (song: Song) => WEAK.includes(song.source);
 
-/** Genres with one or two songs start switched off. */
-const MIN_SONGS = 3;
+export const songsOf = (songs: Song[], pick: Pick) => pick ? filterSongs(songs, { ...NO_FILTERS, genre: pick }) : songs.filter(s => !s.group);
 
-/** One card on the mixing desk. Its channels are the playlists it makes: one, or several when it is split further. */
-export interface Card extends Channel { channels: Channel[] }
+const biggestFirst = (cards: Card[]) => cards.sort((a, b) => Number(!a.pick) - Number(!b.pick) || b.songs.length - a.songs.length);
 
-const sortCards = <T extends Channel>(cards: T[]) => cards.sort((a, b) => Number(!a.pick) - Number(!b.pick) || b.songs.length - a.songs.length);
-
-/** The genres on one level of the split: the top, or what is below the pick. Songs that cannot be sorted come last. */
-export function cardsOf(songs: Song[], below: GenrePick | null, opened: GenrePick[]): Card[] {
-  const isOpen = new Set(opened.map(keyOf));
-  const channelsIn = ({ pick, songs: inside }: Branch): Channel[] =>
-    isOpen.has(keyOf(pick)) ? branchesOf(inside, pick).flatMap(channelsIn) : [{ key: keyOf(pick), pick, songs: inside }];
-  const toCard = (branch: Branch): Card => ({ key: keyOf(branch.pick), ...branch, channels: channelsIn(branch) });
-  if (below) return sortCards(branchesOf(filterSongs(songs, { ...NO_FILTERS, genre: below }), below).map(toCard));
-
-  const unsorted: Channel = { key: UNSORTED, pick: null, songs: songs.filter(s => !s.group) };
-  const cards = levelOf(songs, null).branches.map(toCard);
-  return sortCards(unsorted.songs.length ? [...cards, { ...unsorted, channels: [unsorted] }] : cards);
+/** The genres on one level: the top, or what is below the pick. Songs that cannot be sorted come last. */
+export function cardsOf(songs: Song[], below: Pick): Card[] {
+  if (below) return biggestFirst(branchesOf(songsOf(songs, below), below));
+  const unsorted = songsOf(songs, null);
+  return biggestFirst([...levelOf(songs, null).branches, ...unsorted.length ? [{ pick: null, songs: unsorted }] : []]);
 }
 
-/** Every playlist that the split can make, biggest first. */
-export const channelsOf = (songs: Song[], opened: GenrePick[] = []) => sortCards(cardsOf(songs, null, opened).flatMap(c => c.channels));
+/** Whether the pick is this genre or one below it. */
+export const isWithin = (pick: Pick, genre: Pick) => pick && genre ? pathTo(pick).some(step => samePick(step, genre)) : pick === genre;
 
-/** The cards whose songs are listed. Starts with the first card, also when the chosen ones are gone after a genre change. */
-export function shownCards(cards: Card[], shown: string[] | null): Card[] {
-  const found = cards.filter(c => shown?.includes(c.key));
-  return found.length || shown?.length === 0 ? found : cards.slice(0, 1);
+/** Picks or drops a genre. A song goes to one playlist, so a genre and its subgenres are not picked together: the last pick counts. */
+export function togglePick(picked: Pick[], pick: Pick): Pick[] {
+  if (picked.some(p => samePick(p, pick))) return picked.filter(p => !samePick(p, pick));
+  return [...picked.filter(p => !isWithin(p, pick) && !isWithin(pick, p)), pick];
 }
 
-/** The songs of these cards in the order of the full list, or all songs when there are no cards. */
-export function songsIn(cards: Card[], songs: Song[]): Song[] {
-  if (!cards.length) return songs;
-  const inside = new Set(cards.flatMap(c => c.songs));
+/** The songs of these genres in the order of the full list. */
+export function songsIn(picked: Pick[], songs: Song[]): Song[] {
+  const inside = new Set(picked.flatMap(pick => songsOf(songs, pick)));
   return songs.filter(s => inside.has(s));
 }
 
-export interface SplitChoices {
-  /** Channels the user switched on or off, by key. */
-  switched: Record<string, boolean>;
-  leftOut: Set<string>;
-  includeWeak: boolean;
-}
-
-export const goesIn = (song: Song, { leftOut, includeWeak }: SplitChoices) => !leftOut.has(song.track.id) && (includeWeak || !isWeak(song));
-
-export function isOn(channel: Channel, choices: SplitChoices): boolean {
-  if (!channel.pick) return false;
-  const count = channel.songs.filter(s => goesIn(s, choices)).length;
-  return count > 0 && (choices.switched[channel.key] ?? count >= MIN_SONGS);
-}
-
-/** How many of the playlists of a card are on, out of those that have songs to move. */
-export function countOn(card: Card, choices: SplitChoices): { on: number; of: number } {
-  const usable = card.channels.filter(c => c.pick && c.songs.some(s => goesIn(s, choices)));
-  return { on: usable.filter(c => isOn(c, choices)).length, of: usable.length };
-}
-
-export const switchAll = (channels: Channel[], on: boolean, choices: SplitChoices): SplitChoices =>
-  ({ ...choices, switched: { ...choices.switched, ...Object.fromEntries(channels.map(c => [c.key, on])) } });
-
-export function planSplit(source: { id: string; name: string }, channels: Channel[], choices: SplitChoices): NewPlaylist[] {
-  return channels.filter(c => isOn(c, choices)).map(c => ({
-    name: `${source.name}: ${pickName(c.pick!)}`,
-    splitKey: `${source.id}|${c.key}`,
-    trackIds: c.songs.filter(s => goesIn(s, choices)).map(s => s.track.id),
+/** One playlist for each picked genre that has songs, biggest first. */
+export const planSplit = (source: { id: string; name: string }, songs: Song[], picked: Pick[]): NewPlaylist[] =>
+  biggestFirst(picked.map(pick => ({ pick, songs: songsOf(songs, pick) }))).filter(c => c.songs.length).map(c => ({
+    name: `${source.name}: ${c.pick ? pickName(c.pick) : NOT_SORTED}`,
+    splitKey: `${source.id}|${cardKey(c.pick)}`,
+    trackIds: c.songs.map(s => s.track.id),
   }));
-}
 
 export interface SplitPlan {
   create: NewPlaylist[];
   /** Playlists from an earlier split, with the songs they do not have yet. That can be none. */
-  update: { playlist: Playlist; trackIds: string[] }[];
+  update: { playlist: Playlist; trackIds: string[]; splitKey?: string }[];
 }
 
 /** Finds the playlists that an earlier split made: by the stored link, or by name when there is none, such as after logging out. */
@@ -104,7 +68,7 @@ export function matchEarlier(plan: NewPlaylist[], links: Split[], own: Playlist[
       continue;
     }
     used.add(playlist.id);
-    result.update.push({ playlist, trackIds: item.trackIds.filter(id => !has.get(id)?.has(playlist.id)) });
+    result.update.push({ playlist, splitKey: item.splitKey, trackIds: item.trackIds.filter(id => !has.get(id)?.has(playlist.id)) });
   }
   return result;
 }
