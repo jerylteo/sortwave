@@ -9,8 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource-variable/exo-2": "^5.3.1",
-    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/exo-2": "^6.0.1",
+    "@fontsource-variable/figtree": "^6.0.0",
     "@sortwave/genre": "^0.1.0",
     "@sortwave/spotify": "^0.1.0",
     "dexie": "^4.4.7",
